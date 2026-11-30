@@ -5,7 +5,7 @@ The app talks to Supabase straight from the browser using the **anon key**. That
 ## Checklist
 
 1. **Make a backup.** Dashboard → Database → Backups.
-2. **Rotate the leaked key.** Dashboard → Project Settings → API (JWT / API keys). Put the new anon key in your local `.env` and in your hosting provider's environment variables, then redeploy.
+2. **Rotate the leaked key.** Dashboard → Project Settings → API Keys → **New publishable key**. Put the new `sb_publishable_…` key in `VITE_SUPABASE_ANON_KEY` in your local `.env` and in your hosting provider's environment variables, then redeploy. Once the app works with the new key, delete the old publishable key, and disable the legacy API keys if they're still active. Never put an `sb_secret_…` key in the app.
 3. **Turn off sign-ups.** Dashboard → Authentication → Sign In / Providers → turn off *Allow new users to sign up*. Without this, anyone could create an account and call the sale and payment functions.
 4. **Audit.** Run [`security-audit.sql`](security-audit.sql) in the SQL Editor. It's read-only. Save the results.
 5. **Harden.** Run [`migrations/20261130000000_security_hardening.sql`](migrations/20261130000000_security_hardening.sql). It runs as one transaction and is safe to re-run. It:
