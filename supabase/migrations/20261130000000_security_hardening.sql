@@ -22,6 +22,8 @@ create table if not exists private.staff (
   label   text not null
 );
 revoke all on private.staff from public, anon, authenticated;
+-- No policies on purpose: only private.is_staff() (runs as the owner) reads it.
+alter table private.staff enable row level security;
 
 -- Register the two shop accounts by email (they must already exist in Auth).
 insert into private.staff (user_id, label)
