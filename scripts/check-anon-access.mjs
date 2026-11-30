@@ -20,13 +20,18 @@ const tables = [
 ];
 
 let exposed = 0;
+let unreachable = false;
 for (const table of tables) {
   const { data, error, status } = await supabase.from(table).select('*').limit(1);
-  if (status === 0) {
-    // Never reached Supabase — this proves nothing, so don't report it as safe.
-    console.error(`  ERROR    could not reach ${url}: ${error?.details?.match(/Error: (.*)/)?.[1] ?? error?.message}`);
-    console.error('           Check the URL in .env and that the project is not paused.');
-    process.exit(2);
+  if (status === 0 || status >= 500) {
+    // Never got a real answer from the database — this proves nothing, so don't report it as safe.
+    const reason = status === 0
+      ? error?.details?.match(/Error: (.*)/)?.[1] ?? error?.message
+      : `HTTP ${status}${String(error?.message).match(/<title>([^<]*)/)?.[1] ? ` (${String(error.message).match(/<title>([^<]*)/)[1]})` : ''}`;
+    console.error(`  ERROR    could not get an answer from ${url}: ${reason}`);
+    console.error('           Check the URL in .env and that the project is running (it can take a few minutes after unpausing).');
+    unreachable = true;
+    break;
   }
   if (error) {
     console.log(`  ok       ${table.padEnd(26)} blocked (${error.code ?? error.message})`);
@@ -38,5 +43,9 @@ for (const table of tables) {
   }
 }
 
-console.log(exposed ? `\n${exposed} table(s) readable without logging in.` : '\nNo data readable without logging in.');
-process.exit(exposed ? 1 : 0);
+if (unreachable) {
+  process.exitCode = 2;
+} else {
+  console.log(exposed ? `\n${exposed} table(s) readable without logging in.` : '\nNo data readable without logging in.');
+  process.exitCode = exposed ? 1 : 0;
+}
