@@ -59,7 +59,7 @@ class SalesService {
     const { data, error } = await query;
     if (error) throw error;
 
-    let list = (data || []).map((s: any) => ({
+    let list: Sale[] = (data || []).map((s: any) => ({
       id: s.id,
       receipt_number: s.receipt_number,
       customer_id: s.customer_id,

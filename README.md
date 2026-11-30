@@ -40,6 +40,7 @@ npm run dev
 | `npm run build` | Production build |
 | `npm run preview` | Preview the production build locally |
 | `npm run lint` | Type-check with `tsc` |
+| `npm run check:security` | Confirm logged-out visitors can't read any data |
 
 ## Project structure
 
@@ -52,7 +53,7 @@ src/
   types/        Shared TypeScript types
 ```
 
-Database schema and access policies live in `supabase/`.
+Database security scripts and the hardening checklist live in [`supabase/`](supabase/README.md).
 
 ## Authentication
 
