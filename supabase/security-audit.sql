@@ -12,12 +12,18 @@ join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
 
 union all
--- 2. Policies that apply to logged-out users, or that allow everything with `true`.
-select '2 loose policy', tablename || '.' || policyname,
-       format('cmd=%s roles=%s using=%s check=%s', cmd, roles, qual, with_check)
-from pg_policies
-where schemaname = 'public'
-  and (roles && array['anon', 'public']::name[] or qual = 'true' or with_check = 'true')
+-- 2. Policies that apply to logged-out users, or that allow everything with `true`
+--    on a table NOT protected by the staff_only restrictive policy.
+select '2 loose policy', p.tablename || '.' || p.policyname,
+       format('cmd=%s roles=%s using=%s check=%s', p.cmd, p.roles, p.qual, p.with_check)
+from pg_policies p
+where p.schemaname = 'public'
+  and p.policyname <> 'staff_only'
+  and (p.roles && array['anon', 'public']::name[] or p.qual = 'true' or p.with_check = 'true')
+  and not exists (
+    select 1 from pg_policies s
+    where s.schemaname = 'public' and s.tablename = p.tablename
+      and s.policyname = 'staff_only' and s.permissive = 'RESTRICTIVE')
 
 union all
 -- 3. Views that ignore RLS (they run as their owner, not the caller).

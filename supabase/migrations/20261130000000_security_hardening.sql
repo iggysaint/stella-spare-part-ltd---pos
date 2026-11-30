@@ -52,8 +52,12 @@ grant execute on function private.is_staff() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 2. Every public table: RLS on, staff-only access.
---    The RESTRICTIVE policy is ANDed with any existing policy, so an old
---    over-permissive policy can no longer let non-staff in.
+--    The RESTRICTIVE policy is ANDed with the existing policies, so the
+--    existing `using (true)` policies now only let staff in.
+--    Existing policies are kept as they are: they deliberately allow no
+--    DELETE on sales / sale_items / credit_transactions and no UPDATE on
+--    sales, which keeps the sales record tamper-resistant.
+--    A table with no policies at all gets a staff-only full-access policy.
 -- ---------------------------------------------------------------------
 do $$
 declare t record;
@@ -71,11 +75,17 @@ begin
          using ((select private.is_staff())) with check ((select private.is_staff()))',
       t.relname);
 
-    execute format('drop policy if exists staff_full_access on public.%I', t.relname);
-    execute format(
-      'create policy staff_full_access on public.%I as permissive for all to authenticated
-         using ((select private.is_staff())) with check ((select private.is_staff()))',
-      t.relname);
+    if not exists (
+      select 1 from pg_policies
+      where schemaname = 'public' and tablename = t.relname
+        and policyname not in ('staff_only', 'staff_full_access')
+    ) then
+      execute format('drop policy if exists staff_full_access on public.%I', t.relname);
+      execute format(
+        'create policy staff_full_access on public.%I as permissive for all to authenticated
+           using ((select private.is_staff())) with check ((select private.is_staff()))',
+        t.relname);
+    end if;
   end loop;
 end $$;
 
@@ -122,6 +132,7 @@ begin
     select p.oid::regprocedure as sig from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and p.prokind = 'f'
+      and not coalesce(array_to_string(p.proconfig, ',') like '%search_path%', false)
   loop
     execute format('alter function %s set search_path = public, extensions, pg_temp', f.sig);
   end loop;

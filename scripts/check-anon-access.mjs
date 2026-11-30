@@ -16,7 +16,7 @@ if (!url || !key) {
 const supabase = createClient(url, key, { auth: { persistSession: false } });
 const tables = [
   'products', 'customers', 'customers_view', 'sales', 'sale_items',
-  'credit_transactions', 'credit_transactions_view', 'shop_settings',
+  'credit_transactions', 'credit_transactions_view', 'shop_settings', 'profiles',
 ];
 
 let exposed = 0;
