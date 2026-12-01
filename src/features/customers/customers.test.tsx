@@ -31,6 +31,7 @@ vi.mock('../../services/paymentService', () => ({
 import { CustomersScreen } from './CustomersScreen';
 import { CustomerDetail } from './CustomerDetail';
 import { totalOwed, parseAmountInput } from './totals';
+import { UNCONFIRMED_SAVE_MESSAGE as UNCONFIRMED } from '../../ui/errors';
 
 function makeCustomer(overrides: Partial<Customer> = {}): Customer {
   return {
@@ -281,15 +282,87 @@ describe('CustomerDetail', () => {
     expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled();
   });
 
-  it('network failure shows the internet message', async () => {
-    recordPayment.mockRejectedValue(new TypeError('Failed to fetch'));
+  it('network failure shows the check-before-retrying message', async () => {
+    recordPayment.mockRejectedValue(new Error('Network request timeout'));
     const { user } = await openDetail();
     await startPayment(user, '20');
     await user.click(screen.getByRole('button', { name: 'Save payment' }));
     await user.click(screen.getByRole('button', { name: 'Yes, save' }));
-    expect(
-      await screen.findByText('Not saved. Check the internet connection and try again.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+  });
+
+  it('connection failure refreshes balance and history and warns to check', async () => {
+    recordPayment.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = await openDetail();
+    expect(getCustomerById).toHaveBeenCalledTimes(1);
+    expect(getCustomerTransactions).toHaveBeenCalledTimes(1);
+    // The server did commit it: the refresh shows the new balance and the payment row.
+    getCustomerById.mockResolvedValue(makeCustomer({ outstanding_balance: 80 }));
+    getCustomerTransactions.mockResolvedValue([
+      makeTx({ id: 't3', type: 'PAYMENT', amount: 20, balance_after: 80, notes: 'Committed payment', created_at: '2026-12-01T10:00:00Z' }),
+      ...txs,
+    ]);
+    await startPayment(user, '20');
+    await user.click(screen.getByRole('button', { name: 'Save payment' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+
+    expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
+    expect(await screen.findByText('Committed payment')).toBeInTheDocument();
+    expect(screen.getByTestId('current-balance')).toHaveTextContent(formatCedi(80));
+    expect(getCustomerById).toHaveBeenCalledTimes(2);
+    expect(getCustomerTransactions).toHaveBeenCalledTimes(2);
+    expect(recordPayment).toHaveBeenCalledTimes(1);
+    // Form and confirm are closed so the refreshed balance and history are in view.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save payment' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+    // Reopening keeps the entered amount.
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(screen.getByLabelText('Amount paid (GH₵)')).toHaveValue('20');
+  });
+
+  it('a late load cannot overwrite a newer refresh', async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (v: CreditTransaction[]) => void;
+    getCustomerTransactions.mockReturnValueOnce(new Promise<CreditTransaction[]>((r) => (resolveFirst = r)));
+    render(<CustomerDetail customerId="c1" onClose={vi.fn()} />);
+    // The initial load waits on history, so the customer appears only when it settles.
+    getCustomerTransactions.mockResolvedValue([
+      makeTx({ id: 't9', type: 'PAYMENT', amount: 20, balance_after: 80, notes: 'Newest data' }),
+    ]);
+    getCustomerById.mockResolvedValue(makeCustomer({ outstanding_balance: 80 }));
+    resolveFirst(txs);
+    await screen.findByText('Brake pads on credit');
+    // Start a refresh, then make an old one land late: simulate with a slow first refresh.
+    let resolveSlow!: (v: CreditTransaction[]) => void;
+    getCustomerTransactions.mockReturnValueOnce(new Promise<CreditTransaction[]>((r) => (resolveSlow = r)));
+    recordPayment.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await startPayment(user, '20');
+    await user.click(screen.getByRole('button', { name: 'Save payment' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await screen.findByText(UNCONFIRMED);
+    // A second save succeeds and its refresh returns the newest data first.
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await user.click(screen.getByRole('button', { name: 'Save payment' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    expect(await screen.findByText('Newest data')).toBeInTheDocument();
+    // The older refresh now lands with stale rows and must be ignored.
+    resolveSlow(txs);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByText('Newest data')).toBeInTheDocument();
+    expect(screen.queryByText('Brake pads on credit')).not.toBeInTheDocument();
+  });
+
+  it('server-side refusal still says Not saved and keeps the form', async () => {
+    recordPayment.mockRejectedValue(new Error('Customer not found'));
+    const { user } = await openDetail();
+    await startPayment(user, '20');
+    await user.click(screen.getByRole('button', { name: 'Save payment' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    expect(await screen.findByText('Not saved. Customer not found')).toBeInTheDocument();
+    expect(screen.getByLabelText('Amount paid (GH₵)')).toHaveValue('20');
+    expect(getCustomerTransactions).toHaveBeenCalledTimes(1);
   });
 
   it('add credit entry confirms then saves once', async () => {

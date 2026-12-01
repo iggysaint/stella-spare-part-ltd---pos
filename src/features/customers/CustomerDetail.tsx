@@ -7,7 +7,7 @@ import { formatCedi, roundMoney } from '../../utils/currency';
 import { formatReceiptDate } from '../../utils/date';
 import { ConfirmAmountModal } from '../../components/common/ConfirmAmountModal';
 import { Button, Chip, MoneyText, Sheet } from '../../ui';
-import { saveErrorMessage } from '../../ui/errors';
+import { isConnectionError, saveErrorMessage, UNCONFIRMED_SAVE_MESSAGE } from '../../ui/errors';
 import { CustomerForm, fieldClass, labelClass } from './CustomerForm';
 import { AMOUNT_HINT, parseAmountInput, totalCredit, totalPaid } from './totals';
 
@@ -19,8 +19,6 @@ const FILTERS: { id: HistoryFilter; label: string; empty: string }[] = [
   { id: 'CREDIT_SALE', label: 'Purchases', empty: 'No purchases yet' },
   { id: 'PAYMENT', label: 'Payments', empty: 'No payments yet' },
 ];
-
-const CONNECTION = 'Not saved. Check the internet connection and try again.';
 
 function HistoryRow({ tx }: { tx: CreditTransaction }) {
   const isPayment = tx.type === 'PAYMENT';
@@ -68,35 +66,38 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
   const historyId = useId();
   const hintId = useId();
 
-  const loadHistory = useCallback(async () => {
-    try {
-      const txs = await paymentService.getCustomerTransactions(customerId);
-      setTransactions(txs);
-      setHistoryError(false);
-    } catch {
-      setHistoryError(true);
-    } finally {
+  // Amount and note kept after an unconfirmed save, restored if that form is reopened.
+  const [kept, setKept] = useState<{ mode: 'payment' | 'credit'; amount: string; note: string } | null>(null);
+  // Each load bumps this; a result from an older load is dropped so it can't overwrite newer data.
+  const loadSeq = useRef(0);
+
+  const refresh = useCallback(
+    async (initial: boolean) => {
+      const seq = ++loadSeq.current;
+      const [c, h] = await Promise.allSettled([
+        customerService.getCustomerById(customerId),
+        paymentService.getCustomerTransactions(customerId),
+      ]);
+      if (seq !== loadSeq.current) return;
+      if (c.status === 'fulfilled' && c.value) setCustomer(c.value);
+      else if (initial) setLoadError(true);
+      if (h.status === 'fulfilled') {
+        setTransactions(h.value);
+        setHistoryError(false);
+      } else {
+        setHistoryError(true);
+      }
       setHistoryLoading(false);
-    }
-  }, [customerId]);
+    },
+    [customerId],
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    customerService
-      .getCustomerById(customerId)
-      .then((c) => {
-        if (cancelled) return;
-        if (c) setCustomer(c);
-        else setLoadError(true);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
-      });
-    void loadHistory();
+    void refresh(true);
     return () => {
-      cancelled = true;
+      loadSeq.current++;
     };
-  }, [customerId, loadHistory]);
+  }, [refresh]);
 
   const balance = roundMoney(customer?.outstanding_balance ?? 0);
   const parsed = parseAmountInput(amount);
@@ -111,9 +112,15 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
   const openMode = (next: Mode) => {
     if (saving) return;
     setMode(next);
-    setAmount('');
-    setNote('');
-    setError(null);
+    if (kept && kept.mode === next) {
+      // Reopening after an unconfirmed save: restore the values, keep the warning.
+      setAmount(kept.amount);
+      setNote(kept.note);
+    } else {
+      setAmount('');
+      setNote('');
+      setError(null);
+    }
     setNotice(null);
   };
 
@@ -133,6 +140,7 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
     if (inFlight.current || confirmAmount === null || !customer) return;
     if (mode !== 'payment' && mode !== 'credit') return;
     inFlight.current = true;
+    loadSeq.current++; // drop any older load still in flight
     setSaving(true);
     setError(null);
     const value = confirmAmount;
@@ -154,10 +162,20 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
       newBalance = result.newBalance;
     } catch (err) {
       console.error('Customer entry save failed:', err);
-      setError(saveErrorMessage(err, 'Not saved. ', CONNECTION));
       setConfirmAmount(null);
       inFlight.current = false;
       setSaving(false);
+      if (!isConnectionError(err)) {
+        // The server refused it: nothing was saved, keep the form open to fix and retry.
+        setError(saveErrorMessage(err, 'Not saved. ', UNCONFIRMED_SAVE_MESSAGE));
+        return;
+      }
+      // The connection dropped: the entry may already be saved. Don't say "Not saved";
+      // close the form and show fresh balance and history so the user can check first.
+      setError(UNCONFIRMED_SAVE_MESSAGE);
+      setKept({ mode: kind, amount, note });
+      setMode('none');
+      await refresh(false);
       return;
     }
 
@@ -166,6 +184,7 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
     setMode('none');
     setAmount('');
     setNote('');
+    setKept(null);
     setNotice(
       kind === 'payment'
         ? `Payment of ${formatCedi(value)} saved.`
@@ -175,8 +194,7 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
     setSaving(false);
 
     // Refresh from the server; a failed refresh does not undo the saved entry.
-    const [fresh] = await Promise.allSettled([customerService.getCustomerById(customer.id), loadHistory()]);
-    if (fresh.status === 'fulfilled' && fresh.value) setCustomer(fresh.value);
+    await refresh(false);
   };
 
   const visible = filter === 'all' ? transactions : transactions.filter((t) => t.type === filter);
