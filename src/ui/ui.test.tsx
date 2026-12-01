@@ -24,6 +24,19 @@ describe('ui primitives', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Sheet ignores Escape while inside a hidden ancestor', async () => {
+    const onClose = vi.fn();
+    render(
+      <div hidden>
+        <Sheet open onClose={onClose} title="Paid cash">
+          <button>Inside</button>
+        </Sheet>
+      </div>,
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('Sheet keeps focus on an autofocused child', () => {
     render(
       <Sheet open onClose={() => {}} title="Paid cash">

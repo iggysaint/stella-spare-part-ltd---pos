@@ -102,6 +102,41 @@ describe('sale state', () => {
     expect(saleReducer(state, { type: 'set', productId: 'p1', quantity: 2 })).toEqual([]);
   });
 
+  it('sync updates the price of a line', () => {
+    const state: SaleLine[] = [
+      { product: makeProduct({ selling_price: 180 }), quantity: 2 },
+      { product: makeProduct({ id: 'other', selling_price: 45 }), quantity: 1 },
+    ];
+    const next = saleReducer(state, { type: 'sync', products: [makeProduct({ selling_price: 200 })] });
+    expect(next[0].product.selling_price).toBe(200);
+    expect(next[0].quantity).toBe(2);
+    // Not in the (possibly filtered) list: left alone.
+    expect(next[1]).toBe(state[1]);
+    expect(toCartItems(next)[0].unit_price).toBe(200);
+  });
+
+  it('sync clamps quantity to new stock and drops at 0', () => {
+    const state: SaleLine[] = [
+      { product: makeProduct({ id: 'a', stock_quantity: 10 }), quantity: 5 },
+      { product: makeProduct({ id: 'b', stock_quantity: 10 }), quantity: 3 },
+    ];
+    const next = saleReducer(state, {
+      type: 'sync',
+      products: [makeProduct({ id: 'a', stock_quantity: 2 }), makeProduct({ id: 'b', stock_quantity: 0 })],
+    });
+    expect(next).toHaveLength(1);
+    expect(next[0].product.id).toBe('a');
+    expect(next[0].quantity).toBe(2);
+  });
+
+  it('add refreshes the stored product', () => {
+    let state: SaleLine[] = [{ product: makeProduct({ selling_price: 180 }), quantity: 1 }];
+    state = saleReducer(state, { type: 'add', product: makeProduct({ selling_price: 200 }) });
+    expect(state).toHaveLength(1);
+    expect(state[0].quantity).toBe(2);
+    expect(state[0].product.selling_price).toBe(200);
+  });
+
   it('clear empties the sale', () => {
     const product = makeProduct();
     expect(saleReducer([{ product, quantity: 2 }], { type: 'clear' })).toEqual([]);

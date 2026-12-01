@@ -6,7 +6,9 @@ export type SaleLine = { product: Product; quantity: number };
 export type SaleAction =
   | { type: 'add'; product: Product }
   | { type: 'set'; productId: string; quantity: number }
-  | { type: 'clear' };
+  | { type: 'clear' }
+  /** Replace line snapshots with fresh product rows (price, stock). Lines not in `products` are left alone. */
+  | { type: 'sync'; products: Product[] };
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -19,10 +21,9 @@ export function saleReducer(state: SaleLine[], action: SaleAction): SaleLine[] {
       if (!existing) {
         return [...state, { product: action.product, quantity: 1 }];
       }
-      if (existing.quantity >= stock) return state;
-      return state.map((l) =>
-        l.product.id === action.product.id ? { ...l, quantity: l.quantity + 1 } : l,
-      );
+      // Keep the incoming product: it is the freshest price and stock we have.
+      const quantity = Math.min(existing.quantity + 1, stock);
+      return state.map((l) => (l === existing ? { product: action.product, quantity } : l));
     }
     case 'set': {
       const line = state.find((l) => l.product.id === action.productId);
@@ -35,6 +36,22 @@ export function saleReducer(state: SaleLine[], action: SaleAction): SaleLine[] {
     }
     case 'clear':
       return [];
+    case 'sync': {
+      const fresh = new Map(action.products.map((p) => [p.id, p]));
+      let changed = false;
+      const next: SaleLine[] = [];
+      for (const line of state) {
+        const product = fresh.get(line.product.id);
+        if (!product) {
+          next.push(line);
+          continue;
+        }
+        changed = true;
+        const quantity = Math.min(line.quantity, Math.max(0, product.stock_quantity));
+        if (quantity > 0) next.push({ product, quantity });
+      }
+      return changed ? next : state;
+    }
   }
 }
 

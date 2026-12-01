@@ -28,6 +28,8 @@ export function Sheet({
     // Leave focus alone when a child (e.g. an autoFocus input) already has it.
     if (panel && !panel.contains(document.activeElement)) panel.focus();
     const onKey = (e: KeyboardEvent) => {
+      // A sheet on a hidden screen (e.g. Sell while Today shows) must not react to keys.
+      if (panel?.closest('[hidden]')) return;
       if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);

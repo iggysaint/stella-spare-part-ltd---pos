@@ -11,6 +11,12 @@ import { SaleSlip } from './SaleSlip';
 import { saleReducer, saleTotal } from './saleState';
 import { matchesVan, VAN_FILTERS, type VanFilter } from './vehicles';
 
+/** Rows one Supabase query returns at most; a full list this long may be cut off. */
+const MAX_ROWS = 1000;
+
+export const REMOVED_FROM_SALE_NOTICE =
+  'Some parts were removed from the sale because they are no longer in stock or were deleted.';
+
 const CATEGORIES: (ProductCategory | 'All Parts')[] = [
   'All Parts',
   'Brakes',
@@ -48,6 +54,14 @@ export function SellScreen({
   // Bumped after each saved sale so stock levels reload from the server.
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Shown when a reload removed lines whose part is gone or out of stock.
+  const [removedNotice, setRemovedNotice] = useState(false);
+  // Latest lines for the async reload below, which must not use a stale render's lines.
+  const linesRef = useRef(lines);
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+
   // Coming back to Sell reloads parts so stock changed elsewhere shows up.
   const wasActive = useRef(active);
   useEffect(() => {
@@ -67,7 +81,20 @@ export function SellScreen({
     productService
       .getProducts({ searchQuery: debounced, category })
       .then((p) => {
-        if (!cancelled) setProducts(p);
+        if (cancelled) return;
+        setProducts(p);
+        setLoading(false);
+        // Sale lines hold product snapshots: refresh them so the sale is saved at
+        // today's price and never above today's stock.
+        const current = linesRef.current;
+        if (current.length === 0) return;
+        if (current.some((l) => p.some((x) => x.id === l.product.id && x.stock_quantity <= 0))) {
+          setRemovedNotice(true);
+        }
+        dispatch({ type: 'sync', products: p });
+        const loaded = new Set(p.map((x) => x.id));
+        const missing = current.map((l) => l.product.id).filter((id) => !loaded.has(id));
+        if (missing.length > 0) void syncMissing(missing, () => cancelled);
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -79,6 +106,43 @@ export function SellScreen({
       cancelled = true;
     };
   }, [debounced, category, reloadKey]);
+
+  /**
+   * Lines missing from a (search- or category-filtered) list: look them up in
+   * the full active list. Not there means deleted or inactive, so the line goes.
+   * If the full list may be cut off at the row cap, ask for each part by id.
+   */
+  async function syncMissing(ids: string[], isCancelled: () => boolean) {
+    try {
+      const all = await productService.getProducts({});
+      if (isCancelled()) return;
+      const byId = new Map(all.map((x) => [x.id, x]));
+      const found: Product[] = [];
+      const gone: string[] = [];
+      for (const id of ids) {
+        const product = byId.get(id);
+        if (product) found.push(product);
+        else if (all.length < MAX_ROWS) gone.push(id);
+        else {
+          const one = await productService.getProductById(id);
+          if (isCancelled()) return;
+          if (one) found.push(one);
+          else gone.push(id);
+        }
+      }
+      if (found.length > 0) {
+        if (found.some((x) => x.stock_quantity <= 0)) setRemovedNotice(true);
+        dispatch({ type: 'sync', products: found });
+      }
+      if (gone.length > 0) {
+        for (const productId of gone) dispatch({ type: 'set', productId, quantity: 0 });
+        setRemovedNotice(true);
+      }
+    } catch (err) {
+      // Leave the lines as they are; the next reload tries again.
+      console.error('Could not refresh parts in the sale:', err);
+    }
+  }
 
   const visible = useMemo(
     () => products.filter((p) => matchesVan(p.compatible_vehicles, van)),
@@ -109,7 +173,10 @@ export function SellScreen({
     setStep(null);
     onOpenToday();
   };
-  const onNewSale = () => setDoneSale(null);
+  const onNewSale = () => {
+    setDoneSale(null);
+    setRemovedNotice(false);
+  };
   const onSetQuantity = (productId: string, quantity: number) =>
     dispatch({ type: 'set', productId, quantity });
 
@@ -141,6 +208,11 @@ export function SellScreen({
           </label>
         </div>
 
+        {removedNotice && (
+          <p role="status" className="mb-3 rounded-[14px] border border-low px-3 py-2 text-[15px] font-medium text-low">
+            {REMOVED_FROM_SALE_NOTICE}
+          </p>
+        )}
         {error ? (
           <EmptyState title="Parts could not load. Check the connection and try again." />
         ) : loading && products.length === 0 ? (

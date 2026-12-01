@@ -9,8 +9,12 @@ const getCustomers = vi.fn();
 const addCustomer = vi.fn();
 const printReceipt = vi.fn();
 
+const getProductById = vi.fn();
 vi.mock('../../services/productService', () => ({
-  productService: { getProducts: (...a: unknown[]) => getProducts(...a) },
+  productService: {
+    getProducts: (...a: unknown[]) => getProducts(...a),
+    getProductById: (...a: unknown[]) => getProductById(...a),
+  },
 }));
 vi.mock('../../services/salesService', () => ({
   salesService: { createSale: (...a: unknown[]) => createSale(...a) },
@@ -76,6 +80,7 @@ const SAVE_ERROR = "We couldn't confirm this sale was saved. Check Past sales in
 
 beforeEach(() => {
   getProducts.mockReset().mockResolvedValue([makeProduct()]);
+  getProductById.mockReset().mockResolvedValue(null);
   createSale.mockReset();
   getCustomers.mockReset().mockResolvedValue([customer]);
   addCustomer.mockReset();
@@ -400,5 +405,49 @@ describe('checkout', () => {
     if (yes) await user.click(yes);
     expect(createSale).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Yes, save' })).not.toBeInTheDocument();
+  });
+
+  it('a price change made elsewhere is used when the sale is saved', async () => {
+    getProducts.mockResolvedValue([makeProduct({ selling_price: 180 })]);
+    createSale.mockResolvedValue(makeSale({ total_amount: 200 }));
+    const user = userEvent.setup();
+    const { rerender } = render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+    expect(within(slip).getByTestId('sale-total')).toHaveTextContent('GH₵180.00');
+
+    // The owner changes the price on Stock, then comes back to Sell.
+    getProducts.mockResolvedValue([makeProduct({ selling_price: 200 })]);
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active={false} />);
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    await waitFor(() => expect(within(slip).getByTestId('sale-total')).toHaveTextContent('GH₵200.00'));
+
+    await user.click(within(slip).getByRole('button', { name: 'Paid cash' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Paid cash' });
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await waitFor(() => expect(createSale).toHaveBeenCalledTimes(1));
+    expect(createSale.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ quantity: 1, unit_price: 200, total_price: 200 }),
+    ]);
+    expect(createSale.mock.calls[0][0].amountReceived).toBe(200);
+  });
+
+  it('a part deleted elsewhere is removed from the sale with a notice', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    getProducts.mockResolvedValue([makeProduct({ id: 'p2', name: 'Oil filter' })]);
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active={false} />);
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    expect(
+      await screen.findByText(
+        'Some parts were removed from the sale because they are no longer in stock or were deleted.',
+      ),
+    ).toBeInTheDocument();
+    const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+    expect(within(slip).getByText('Tap a part to add it')).toBeInTheDocument();
   });
 });

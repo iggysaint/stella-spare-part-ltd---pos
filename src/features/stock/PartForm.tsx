@@ -4,9 +4,9 @@ import type { Product, ProductCategory } from '../../types';
 import { productService } from '../../services/productService';
 import { roundMoney } from '../../utils/currency';
 import { AMOUNT_HINT, parseAmountInput } from '../../ui/money';
+import { Button } from '../../ui';
 
 const WHOLE_NUMBER = /^\d+$/;
-import { Button } from '../../ui';
 
 export const PART_CATEGORIES: ProductCategory[] = [
   'Brakes',
