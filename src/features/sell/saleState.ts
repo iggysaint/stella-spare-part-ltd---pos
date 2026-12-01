@@ -27,7 +27,9 @@ export function saleReducer(state: SaleLine[], action: SaleAction): SaleLine[] {
     case 'set': {
       const line = state.find((l) => l.product.id === action.productId);
       if (!line) return state;
-      const quantity = clamp(action.quantity, 0, line.product.stock_quantity);
+      // Whole units only; NaN or infinite input becomes 0 and removes the line.
+      const whole = Number.isFinite(action.quantity) ? Math.floor(action.quantity) : 0;
+      const quantity = clamp(whole, 0, Math.max(0, line.product.stock_quantity));
       if (quantity === 0) return state.filter((l) => l !== line);
       return state.map((l) => (l === line ? { ...l, quantity } : l));
     }

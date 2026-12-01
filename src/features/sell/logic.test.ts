@@ -84,6 +84,24 @@ describe('sale state', () => {
     expect(saleReducer(state, { type: 'set', productId: 'p1', quantity: 99 })[0].quantity).toBe(5);
   });
 
+  it('set NaN removes the line', () => {
+    const product = makeProduct({ stock_quantity: 5 });
+    const state: SaleLine[] = [{ product, quantity: 3 }];
+    expect(saleReducer(state, { type: 'set', productId: 'p1', quantity: NaN })).toEqual([]);
+  });
+
+  it('set 2.5 becomes 2', () => {
+    const product = makeProduct({ stock_quantity: 5 });
+    const state: SaleLine[] = [{ product, quantity: 1 }];
+    expect(saleReducer(state, { type: 'set', productId: 'p1', quantity: 2.5 })[0].quantity).toBe(2);
+  });
+
+  it('set on negative stock removes the line', () => {
+    const product = makeProduct({ stock_quantity: -3 });
+    const state: SaleLine[] = [{ product, quantity: 1 }];
+    expect(saleReducer(state, { type: 'set', productId: 'p1', quantity: 2 })).toEqual([]);
+  });
+
   it('clear empties the sale', () => {
     const product = makeProduct();
     expect(saleReducer([{ product, quantity: 2 }], { type: 'clear' })).toEqual([]);
