@@ -306,4 +306,27 @@ describe('checkout', () => {
     ).toBeInTheDocument();
     expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
   });
+
+  it('reloads parts after a successful save so stock is fresh', async () => {
+    createSale.mockResolvedValue(makeSale());
+    const { user, dialog } = await addPartAndOpen('Paid cash');
+    const callsBefore = getProducts.mock.calls.length;
+    getProducts.mockResolvedValue([makeProduct({ stock_quantity: 0 })]);
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await screen.findByRole('dialog', { name: 'Sale saved' });
+    await waitFor(() => expect(getProducts.mock.calls.length).toBe(callsBefore + 1));
+    const tiles = screen.getByTestId('part-tiles');
+    expect(await within(tiles).findByText('Out of stock')).toBeInTheDocument();
+  });
+
+  it('does not reload parts when saving fails', async () => {
+    createSale.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user, dialog } = await addPartAndOpen('Paid cash');
+    const callsBefore = getProducts.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await screen.findByText("The sale wasn't saved. Check the internet connection and try again.");
+    expect(getProducts.mock.calls.length).toBe(callsBefore);
+  });
 });

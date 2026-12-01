@@ -35,6 +35,8 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
   const [slipOpen, setSlipOpen] = useState(false);
   const [step, setStep] = useState<'cash' | 'credit' | null>(null);
   const [doneSale, setDoneSale] = useState<Sale | null>(null);
+  // Bumped after each saved sale so stock levels reload from the server.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 250);
@@ -59,7 +61,7 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
     return () => {
       cancelled = true;
     };
-  }, [debounced, category]);
+  }, [debounced, category, reloadKey]);
 
   const visible = useMemo(
     () => products.filter((p) => matchesVan(p.compatible_vehicles, van)),
@@ -81,6 +83,7 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
     dispatch({ type: 'clear' });
     setStep(null);
     setDoneSale(sale);
+    setReloadKey((k) => k + 1);
   };
   const onNewSale = () => setDoneSale(null);
   const onSetQuantity = (productId: string, quantity: number) =>
