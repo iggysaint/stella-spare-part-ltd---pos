@@ -7,11 +7,11 @@ import React, { useState, useEffect } from 'react';
 import { UserSession, Sale } from './types';
 import { authService } from './services/authService';
 import { receiptService } from './services/receiptService';
-import { Header } from './components/layout/Header';
-import { BottomNav } from './components/layout/BottomNav';
+import { TopBar, PhoneHeader } from './ui/shell/TopBar';
+import { PhoneNav } from './ui/shell/PhoneNav';
+import { DEFAULT_SECTION, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { PosScreen } from './components/pos/PosScreen';
-import { DashboardScreen } from './components/dashboard/DashboardScreen';
 import { ProductsScreen } from './components/products/ProductsScreen';
 import { CustomersScreen } from './components/customers/CustomersScreen';
 import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
@@ -19,14 +19,23 @@ import { ReportsScreen } from './components/reports/ReportsScreen';
 import { SettingsScreen } from './components/settings/SettingsScreen';
 import { ThermalReceipt } from './components/common/ThermalReceipt';
 
+const LEGACY_TAB_TO_SECTION: Record<string, Section> = {
+  dashboard: 'sell',
+  pos: 'sell',
+  products: 'stock',
+  customers: 'customers',
+  credit: 'customers',
+  sales: 'today',
+  reports: 'today',
+  settings: 'settings',
+};
+
 export default function App() {
   const [user, setUser] = useState<UserSession | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [section, setSection] = useState<Section>(DEFAULT_SECTION);
   const [selectedSaleId, setSelectedSaleId] = useState<string | undefined>(undefined);
   const [currentPrintSale, setCurrentPrintSale] = useState<Sale | null>(null);
   const [formattedPrintReceipt, setFormattedPrintReceipt] = useState<any>(null);
-  const [openAddProductModal, setOpenAddProductModal] = useState<boolean>(false);
-  const [openAddCustomerModal, setOpenAddCustomerModal] = useState<boolean>(false);
 
   // Initialize session
   useEffect(() => {
@@ -66,32 +75,17 @@ export default function App() {
 
   const handleLoginSuccess = (loggedInUser: UserSession) => {
     setUser(loggedInUser);
-    setActiveTab('dashboard');
+    setSection(DEFAULT_SECTION);
   };
 
-  const handleNavigate = (tab: string) => {
+  const goTo = (next: Section) => {
     setSelectedSaleId(undefined);
-    setOpenAddProductModal(false);
-    setOpenAddCustomerModal(false);
-    setActiveTab(tab);
+    setSection(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenAddProductFromDashboard = () => {
-    setSelectedSaleId(undefined);
-    setOpenAddCustomerModal(false);
-    setOpenAddProductModal(true);
-    setActiveTab('products');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleOpenAddCustomerFromDashboard = () => {
-    setSelectedSaleId(undefined);
-    setOpenAddProductModal(false);
-    setOpenAddCustomerModal(true);
-    setActiveTab('customers');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Old screens still navigate with their previous tab ids; map them to sections.
+  const handleLegacyNavigate = (tab: string) => goTo(LEGACY_TAB_TO_SECTION[tab] ?? DEFAULT_SECTION);
 
   // If not authenticated, show two-account counter login
   if (!user || !user.isLoggedIn) {
@@ -99,67 +93,41 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col text-primary pb-20 lg:pb-8">
-      {/* Top Navigation Header */}
-      <Header
-        currentTab={activeTab}
-        onNavigate={handleNavigate}
-        user={user}
+    <div className="min-h-screen bg-bg flex flex-col text-ink pb-20 md:pb-8">
+      <TopBar
+        section={section}
+        onNavigate={goTo}
+        userName={user.name || 'Admin'}
         onLogout={handleLogout}
       />
+      <PhoneHeader section={section} onNavigate={goTo} onLogout={handleLogout} />
 
-      {/* Main Content View */}
       <main className="flex-1 w-full">
-        {activeTab === 'dashboard' && (
-          <DashboardScreen
-            onNavigate={handleNavigate}
-            onOpenAddProduct={handleOpenAddProductFromDashboard}
-            onOpenAddCustomer={handleOpenAddCustomerFromDashboard}
-            user={user}
-          />
-        )}
-
-        {activeTab === 'pos' && (
+        {section === 'sell' && (
           <PosScreen
             onViewSaleHistory={(saleId) => {
               setSelectedSaleId(saleId);
-              setActiveTab('sales');
+              setSection('today');
             }}
-            onNavigate={handleNavigate}
+            onNavigate={handleLegacyNavigate}
           />
         )}
 
-        {activeTab === 'products' && (
-          <ProductsScreen initialOpenAddModal={openAddProductModal} />
+        {section === 'stock' && <ProductsScreen />}
+
+        {section === 'customers' && <CustomersScreen />}
+
+        {section === 'today' && (
+          <>
+            <SalesHistoryScreen initialSaleId={selectedSaleId} onNavigate={handleLegacyNavigate} />
+            <ReportsScreen />
+          </>
         )}
 
-        {activeTab === 'customers' && (
-          <CustomersScreen initialOpenAddCustomer={openAddCustomerModal} />
-        )}
-
-        {activeTab === 'credit' && (
-          <CustomersScreen />
-        )}
-
-        {activeTab === 'sales' && (
-          <SalesHistoryScreen 
-            initialSaleId={selectedSaleId} 
-            onNavigate={handleNavigate}
-          />
-        )}
-
-        {activeTab === 'reports' && <ReportsScreen />}
-
-        {activeTab === 'settings' && (
-          <SettingsScreen
-            onLogout={handleLogout}
-            user={user}
-          />
-        )}
+        {section === 'settings' && <SettingsScreen onLogout={handleLogout} user={user} />}
       </main>
 
-      {/* Mobile/Tablet Bottom Navigation Bar */}
-      <BottomNav currentTab={activeTab} onNavigate={handleNavigate} />
+      <PhoneNav section={section} onNavigate={goTo} />
 
       {/* Hidden Thermal Receipt Print Element for Browser Print */}
       {formattedPrintReceipt && (
