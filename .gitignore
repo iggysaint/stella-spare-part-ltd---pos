@@ -9,3 +9,6 @@ coverage/
 
 # PWA dev service worker output (generated)
 dev-dist/
+
+# Brainstorm mockups
+.superpowers/
