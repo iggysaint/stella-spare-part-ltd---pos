@@ -26,6 +26,18 @@ vi.mock('../../services/receiptService', () => ({
   receiptService: { printReceipt: (...a: unknown[]) => printReceipt(...a) },
 }));
 
+// Rendering 1000 past-sale rows makes the row-cap test slow under load; that test hides the list.
+const pastSalesStub = vi.hoisted(() => ({ hidden: false }));
+vi.mock('./PastSales', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./PastSales')>();
+  const { createElement } = await import('react');
+  return {
+    ...actual,
+    PastSales: (props: Parameters<typeof actual.PastSales>[0]) =>
+      pastSalesStub.hidden ? null : createElement(actual.PastSales, props),
+  };
+});
+
 import { TodayScreen } from './TodayScreen';
 import { MAX_ROWS } from './drawer';
 
@@ -78,6 +90,7 @@ function pay(id: string, saleId: string | null, amount: number) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pastSalesStub.hidden = false;
   getSales.mockResolvedValue([cash, credit]);
   getSaleById.mockResolvedValue(cash);
   getPaymentsBetween.mockResolvedValue([pay('p1', null, 100), pay('p2', 's2', 50)]);
@@ -103,6 +116,7 @@ describe('TodayScreen', () => {
   });
 
   it('drawer shows a message instead of a total when sales hit the row cap', async () => {
+    pastSalesStub.hidden = true;
     getSales.mockResolvedValue(Array.from({ length: MAX_ROWS }, (_, i) => ({ ...cash, id: `x${i}` })));
     render(<TodayScreen />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many sales to add up for this period.');

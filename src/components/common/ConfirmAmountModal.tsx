@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { formatCedi } from '../../utils/currency';
 
 interface ConfirmAmountModalProps {
@@ -25,6 +25,10 @@ export const ConfirmAmountModal: React.FC<ConfirmAmountModalProps> = ({
   isLoading = false,
 }) => {
   const titleId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isOpen) cancelRef.current?.focus();
+  }, [isOpen]);
   if (!isOpen) return null;
 
   return (
@@ -54,6 +58,7 @@ export const ConfirmAmountModal: React.FC<ConfirmAmountModalProps> = ({
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
+            ref={cancelRef}
             disabled={isLoading}
             onClick={onCancel}
             className="min-h-[44px] w-full rounded-[14px] border border-line bg-surface px-4 text-[16px] font-bold text-ink hover:bg-sky disabled:cursor-not-allowed disabled:opacity-50"

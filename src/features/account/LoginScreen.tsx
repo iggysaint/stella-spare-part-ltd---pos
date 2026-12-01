@@ -61,7 +61,10 @@ export function LoginScreen({ onLoginSuccess }: { onLoginSuccess(user: UserSessi
                 key={a.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setAccount(a.id)}
+                onClick={() => {
+                  setAccount(a.id);
+                  setError(null);
+                }}
                 className={`min-h-[72px] rounded-2xl border px-4 py-3 text-left transition-colors ${
                   selected ? 'border-sky-deep bg-sky-deep' : 'border-line bg-surface hover:bg-sky'
                 }`}
@@ -82,11 +85,18 @@ export function LoginScreen({ onLoginSuccess }: { onLoginSuccess(user: UserSessi
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
               autoComplete="current-password"
               className={fieldClass}
             />
-            <Button variant="secondary" onClick={() => setShowPassword((s) => !s)}>
+            <Button
+              variant="secondary"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword((s) => !s)}
+            >
               {showPassword ? 'Hide' : 'Show'}
             </Button>
           </div>

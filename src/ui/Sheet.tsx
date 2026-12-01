@@ -16,10 +16,14 @@ export function Sheet({
   const titleId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // Captured during render: children's autoFocus runs at commit, before any effect of ours.
+  const openerRef = useRef<HTMLElement | null>(null);
+  if (open && openerRef.current === null) openerRef.current = document.activeElement as HTMLElement | null;
+  if (!open) openerRef.current = null;
 
   useEffect(() => {
     if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = openerRef.current;
     const panel = panelRef.current;
     // Leave focus alone when a child (e.g. an autoFocus input) already has it.
     if (panel && !panel.contains(document.activeElement)) panel.focus();

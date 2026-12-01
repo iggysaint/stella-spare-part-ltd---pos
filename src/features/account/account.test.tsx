@@ -86,6 +86,30 @@ describe('LoginScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledWith(session));
   });
+
+  it('password toggle has an accessible name', async () => {
+    const user = userEvent.setup();
+    render(<LoginScreen onLoginSuccess={vi.fn()} />);
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    await user.click(toggle);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument();
+  });
+
+  it('login error clears when typing', async () => {
+    login.mockResolvedValue({ error: 'Wrong password', user: { isLoggedIn: false } });
+    const user = userEvent.setup();
+    render(<LoginScreen onLoginSuccess={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /Administrator/ }));
+    await user.type(screen.getByLabelText('Password'), 'nope1234{Enter}');
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Password'), 'x');
+    expect(screen.queryByText('Wrong password')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Mama Stella/ }));
+    expect(screen.queryByText('Wrong password')).toBeNull();
+  });
 });
 
 describe('SettingsScreen', () => {

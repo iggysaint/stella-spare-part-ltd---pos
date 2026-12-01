@@ -36,6 +36,26 @@ describe('ui primitives', () => {
     expect(screen.getByLabelText('Amount received')).toHaveFocus();
   });
 
+  it('Sheet returns focus to the opener after an autofocused child', () => {
+    function Host({ open }: { open: boolean }) {
+      return (
+        <>
+          <button>Opener</button>
+          <Sheet open={open} onClose={() => {}} title="Paid cash">
+            <input aria-label="Amount received" autoFocus />
+          </Sheet>
+        </>
+      );
+    }
+    const { rerender } = render(<Host open={false} />);
+    const opener = screen.getByRole('button', { name: 'Opener' });
+    opener.focus();
+    rerender(<Host open />);
+    expect(screen.getByLabelText('Amount received')).toHaveFocus();
+    rerender(<Host open={false} />);
+    expect(opener).toHaveFocus();
+  });
+
   it('Sheet renders nothing when closed', () => {
     render(<Sheet open={false} onClose={() => {}} title="x">hi</Sheet>);
     expect(screen.queryByRole('dialog')).toBeNull();
