@@ -450,4 +450,40 @@ describe('checkout', () => {
     const slip = screen.getByRole('complementary', { name: 'Sale slip' });
     expect(within(slip).getByText('Tap a part to add it')).toBeInTheDocument();
   });
+
+  async function addThenReturnWith(full: () => Promise<Product[]>) {
+    const user = userEvent.setup();
+    const { rerender } = render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    // The filtered reload no longer lists p1; the full active list answers with `full`.
+    getProducts.mockImplementation((filter?: { category?: string }) =>
+      filter && 'category' in filter
+        ? Promise.resolve([makeProduct({ id: 'p2', name: 'Oil filter' })])
+        : full(),
+    );
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active={false} />);
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    await waitFor(() => expect(getProducts).toHaveBeenCalledWith({}));
+    await screen.findAllByText('Oil filter');
+  }
+
+  it('capped full list keeps missing lines', async () => {
+    const capped = Array.from({ length: 1000 }, (_, i) => makeProduct({ id: `x${i}`, name: `Part ${i}` }));
+    await addThenReturnWith(() => Promise.resolve(capped));
+    await new Promise((r) => setTimeout(r, 20));
+    const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
+    expect(screen.queryByText(/Some parts were removed/)).not.toBeInTheDocument();
+    expect(getProductById).not.toHaveBeenCalled();
+  });
+
+  it('failed full-list lookup keeps lines', async () => {
+    await addThenReturnWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    await new Promise((r) => setTimeout(r, 20));
+    const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
+    expect(screen.queryByText(/Some parts were removed/)).not.toBeInTheDocument();
+    expect(getProductById).not.toHaveBeenCalled();
+  });
 });

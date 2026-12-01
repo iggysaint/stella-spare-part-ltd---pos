@@ -109,38 +109,31 @@ export function SellScreen({
 
   /**
    * Lines missing from a (search- or category-filtered) list: look them up in
-   * the full active list. Not there means deleted or inactive, so the line goes.
-   * If the full list may be cut off at the row cap, ask for each part by id.
+   * the full active list. Only a complete list (under the row cap) can show a
+   * part is gone (deleted or inactive), and only then is the line removed.
+   * A capped list or a failed lookup leaves the lines untouched.
    */
   async function syncMissing(ids: string[], isCancelled: () => boolean) {
+    let all: Product[];
     try {
-      const all = await productService.getProducts({});
-      if (isCancelled()) return;
-      const byId = new Map(all.map((x) => [x.id, x]));
-      const found: Product[] = [];
-      const gone: string[] = [];
-      for (const id of ids) {
-        const product = byId.get(id);
-        if (product) found.push(product);
-        else if (all.length < MAX_ROWS) gone.push(id);
-        else {
-          const one = await productService.getProductById(id);
-          if (isCancelled()) return;
-          if (one) found.push(one);
-          else gone.push(id);
-        }
-      }
-      if (found.length > 0) {
-        if (found.some((x) => x.stock_quantity <= 0)) setRemovedNotice(true);
-        dispatch({ type: 'sync', products: found });
-      }
-      if (gone.length > 0) {
-        for (const productId of gone) dispatch({ type: 'set', productId, quantity: 0 });
-        setRemovedNotice(true);
-      }
+      all = await productService.getProducts({});
     } catch (err) {
-      // Leave the lines as they are; the next reload tries again.
       console.error('Could not refresh parts in the sale:', err);
+      return;
+    }
+    if (isCancelled()) return;
+    const byId = new Map(all.map((x) => [x.id, x]));
+    const found = ids.flatMap((id) => byId.get(id) ?? []);
+    if (found.length > 0) {
+      if (found.some((x) => x.stock_quantity <= 0)) setRemovedNotice(true);
+      dispatch({ type: 'sync', products: found });
+    }
+    // At the cap, "not in the list" may just mean "not fetched".
+    if (all.length >= MAX_ROWS) return;
+    const gone = ids.filter((id) => !byId.has(id));
+    if (gone.length > 0) {
+      for (const productId of gone) dispatch({ type: 'set', productId, quantity: 0 });
+      setRemovedNotice(true);
     }
   }
 
