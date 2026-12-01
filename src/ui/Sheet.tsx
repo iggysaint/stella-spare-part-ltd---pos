@@ -20,14 +20,20 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
+    const panel = panelRef.current;
+    // Leave focus alone when a child (e.g. an autoFocus input) already has it.
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      previous?.focus?.();
+      // Only restore focus if nothing else has claimed it (e.g. another sheet opening).
+      const active = document.activeElement;
+      if (!active || active === document.body || (panel && panel.contains(active))) {
+        previous?.focus?.();
+      }
     };
   }, [open]);
 

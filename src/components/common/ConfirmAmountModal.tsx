@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { formatCedi } from '../../utils/currency';
-import { HelpCircle } from 'lucide-react';
 
 interface ConfirmAmountModalProps {
   isOpen: boolean;
@@ -25,34 +24,39 @@ export const ConfirmAmountModal: React.FC<ConfirmAmountModalProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const titleId = useId();
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="w-full max-w-sm rounded-lg bg-surface p-6 shadow-xl text-primary border border-border text-center space-y-5">
-        <div className="mx-auto w-12 h-12 rounded-lg bg-accent-soft text-accent border border-border flex items-center justify-center">
-          <HelpCircle className="w-6 h-6" />
-        </div>
-
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-sm space-y-5 rounded-[22px] border border-line bg-surface p-6 text-center text-ink"
+      >
         <div>
-          <h3 className="text-lg font-bold text-primary">{title}</h3>
-          {description && (
-            <p className="text-xs text-secondary mt-1">{description}</p>
-          )}
+          <h3 id={titleId} className="text-[20px] font-bold text-ink">
+            {title}
+          </h3>
+          {description && <p className="mt-1 text-[15px] text-ink-soft">{description}</p>}
         </div>
 
-        <div className="py-3 px-4 bg-surface-muted rounded-lg border border-border">
-          <span className="text-3xl font-black text-accent tracking-tight">
+        <div className="rounded-[16px] bg-sky px-4 py-3">
+          <span
+            className="break-words text-[32px] font-extrabold text-ink"
+            style={{ fontFeatureSettings: '"tnum"' }}
+          >
             {formatCedi(amount)}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             disabled={isLoading}
             onClick={onCancel}
-            className="w-full py-3.5 px-4 rounded-lg border border-border font-bold text-sm text-secondary hover:bg-surface-muted transition"
+            className="min-h-[44px] w-full rounded-[14px] border border-line bg-surface px-4 text-[16px] font-bold text-ink hover:bg-sky disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -60,8 +64,9 @@ export const ConfirmAmountModal: React.FC<ConfirmAmountModalProps> = ({
           <button
             type="button"
             disabled={isLoading}
+            aria-busy={isLoading || undefined}
             onClick={onConfirm}
-            className="w-full py-3.5 px-4 rounded-lg bg-accent hover:bg-accent-hover text-surface font-bold text-sm transition"
+            className="min-h-[44px] w-full rounded-[14px] border border-transparent bg-action px-4 text-[16px] font-bold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? 'Saving...' : confirmLabel}
           </button>

@@ -1,0 +1,279 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Customer, Product, Sale } from '../../types';
+
+const getProducts = vi.fn();
+const createSale = vi.fn();
+const getCustomers = vi.fn();
+const addCustomer = vi.fn();
+const printReceipt = vi.fn();
+
+vi.mock('../../services/productService', () => ({
+  productService: { getProducts: (...a: unknown[]) => getProducts(...a) },
+}));
+vi.mock('../../services/salesService', () => ({
+  salesService: { createSale: (...a: unknown[]) => createSale(...a) },
+}));
+vi.mock('../../services/customerService', () => ({
+  customerService: {
+    getCustomers: (...a: unknown[]) => getCustomers(...a),
+    addCustomer: (...a: unknown[]) => addCustomer(...a),
+  },
+}));
+vi.mock('../../services/receiptService', () => ({
+  receiptService: { printReceipt: (...a: unknown[]) => printReceipt(...a) },
+}));
+
+import { SellScreen } from './SellScreen';
+import { CashStep } from './CashStep';
+import type { SaleLine } from './saleState';
+
+function makeProduct(overrides: Partial<Product> = {}): Product {
+  return {
+    id: 'p1',
+    name: 'Brake pads (front)',
+    category: 'Brakes',
+    selling_price: 405,
+    cost_price: 200,
+    stock_quantity: 10,
+    low_stock_threshold: 2,
+    compatible_vehicles: ['Mercedes-Benz Sprinter'],
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeSale(overrides: Partial<Sale> = {}): Sale {
+  return {
+    id: 's1',
+    receipt_number: 'R-0001',
+    customer_id: null,
+    customer_name: null,
+    total_amount: 405,
+    discount_amount: 0,
+    payment_method: 'CASH',
+    amount_received: 405,
+    amount_paid_now: 405,
+    change_given: 0,
+    outstanding_credit: 0,
+    created_at: '2026-12-01T10:00:00Z',
+    ...overrides,
+  };
+}
+
+const customer: Customer = {
+  id: 'c1',
+  name: 'Kofi Mensah',
+  phone: '0244000000',
+  outstanding_balance: 0,
+  created_at: '2026-01-01T00:00:00Z',
+};
+
+const SAVE_ERROR = "The sale wasn't saved. Check the internet connection and try again.";
+
+beforeEach(() => {
+  getProducts.mockReset().mockResolvedValue([makeProduct()]);
+  createSale.mockReset();
+  getCustomers.mockReset().mockResolvedValue([customer]);
+  addCustomer.mockReset();
+  printReceipt.mockReset().mockResolvedValue(true);
+});
+
+const lines: SaleLine[] = [{ product: makeProduct(), quantity: 1 }];
+
+async function addPartAndOpen(step: 'Paid cash' | 'On credit') {
+  const user = userEvent.setup();
+  const onViewSale = vi.fn();
+  render(<SellScreen onViewSale={onViewSale} />);
+  const tiles = await screen.findByTestId('part-tiles');
+  await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+  const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+  await user.click(within(slip).getByRole('button', { name: step }));
+  const dialog = await screen.findByRole('dialog', { name: step });
+  return { user, onViewSale, slip, dialog };
+}
+
+describe('checkout', () => {
+  it('cash step defaults amount received to total and shows change 95 for 500 received on 405', async () => {
+    const user = userEvent.setup();
+    render(<CashStep total={405} lines={lines} onSaved={vi.fn()} onBack={vi.fn()} />);
+    const input = screen.getByLabelText('Amount received');
+    expect(input).toHaveValue('405.00');
+    expect(screen.getByText('Change: GH₵0.00')).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, '500');
+    expect(screen.getByText('Change: GH₵95.00')).toBeInTheDocument();
+  });
+
+  it('quick cash buttons for 405 are Exact, 450, 500', async () => {
+    const user = userEvent.setup();
+    render(<CashStep total={405} lines={lines} onSaved={vi.fn()} onBack={vi.fn()} />);
+    const group = screen.getByRole('group', { name: 'Quick cash' });
+    const names = within(group)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(names).toEqual(['Exact', 'GH₵450.00', 'GH₵500.00']);
+    await user.click(within(group).getByRole('button', { name: 'GH₵500.00' }));
+    expect(screen.getByLabelText('Amount received')).toHaveValue('500.00');
+    expect(screen.getByText('Change: GH₵95.00')).toBeInTheDocument();
+  });
+
+  it('blocks saving when amount received is less than the total', async () => {
+    const user = userEvent.setup();
+    render(<CashStep total={405} lines={lines} onSaved={vi.fn()} onBack={vi.fn()} />);
+    const input = screen.getByLabelText('Amount received');
+    await user.clear(input);
+    await user.type(input, '400');
+    expect(screen.getByText('Amount received is less than the total')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save sale' })).toBeDisabled();
+  });
+
+  it('save button disables while saving', async () => {
+    let resolve!: (s: Sale) => void;
+    createSale.mockReturnValue(new Promise<Sale>((r) => (resolve = r)));
+    const { user, dialog } = await addPartAndOpen('Paid cash');
+
+    const save = within(dialog).getByRole('button', { name: 'Save sale' });
+    await user.click(save);
+    const confirm = screen.getByRole('button', { name: 'Yes, save' });
+    await user.click(confirm);
+    // Second tap on either button while the first save is in flight.
+    await user.click(confirm);
+    await user.click(save);
+
+    expect(createSale).toHaveBeenCalledTimes(1);
+    expect(save).toBeDisabled();
+    expect(createSale).toHaveBeenCalledWith({
+      paymentMethod: 'CASH',
+      amountReceived: 405,
+      discountAmount: 0,
+      items: [
+        expect.objectContaining({ quantity: 1, unit_price: 405, total_price: 405 }),
+      ],
+    });
+
+    resolve(makeSale());
+    expect(await screen.findByRole('dialog', { name: 'Sale saved' })).toBeInTheDocument();
+    expect(createSale).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the sale and shows error when saving fails', async () => {
+    createSale.mockRejectedValue(new Error('Failed to fetch'));
+    const { user, slip, dialog } = await addPartAndOpen('Paid cash');
+    const input = within(dialog).getByLabelText('Amount received');
+    await user.clear(input);
+    await user.type(input, '500');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+
+    expect(await screen.findByText(SAVE_ERROR)).toBeInTheDocument();
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
+    expect(within(slip).getByTestId('sale-total')).toHaveTextContent('GH₵405.00');
+    expect(within(dialog).getByRole('button', { name: 'Save sale' })).toBeEnabled();
+    expect(within(dialog).getByLabelText('Amount received')).toHaveValue('500');
+    expect(screen.queryByRole('button', { name: 'Yes, save' })).not.toBeInTheDocument();
+  });
+
+  it('credit step requires a customer before saving', async () => {
+    createSale.mockResolvedValue(
+      makeSale({ payment_method: 'CREDIT', customer_id: 'c1', amount_paid_now: 50, outstanding_credit: 355 }),
+    );
+    const { user, dialog } = await addPartAndOpen('On credit');
+    const save = within(dialog).getByRole('button', { name: 'Save sale' });
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(screen.queryByRole('button', { name: 'Yes, save' })).not.toBeInTheDocument();
+
+    await user.click(await within(dialog).findByRole('button', { name: /Kofi Mensah/ }));
+    const paid = within(dialog).getByLabelText('Paid now');
+    await user.clear(paid);
+    await user.type(paid, '50');
+    await user.type(within(dialog).getByLabelText('Agreement note'), 'Pays Friday');
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+
+    await waitFor(() => expect(createSale).toHaveBeenCalledTimes(1));
+    expect(createSale).toHaveBeenCalledWith({
+      paymentMethod: 'CREDIT',
+      customerId: 'c1',
+      amountPaidNow: 50,
+      notes: 'Pays Friday',
+      discountAmount: 0,
+      items: [expect.objectContaining({ quantity: 1, unit_price: 405 })],
+    });
+  });
+
+  it('credit step clamps paid now to the total', async () => {
+    createSale.mockResolvedValue(makeSale({ payment_method: 'CREDIT' }));
+    const { user, dialog } = await addPartAndOpen('On credit');
+    await user.click(await within(dialog).findByRole('button', { name: /Kofi Mensah/ }));
+    const paid = within(dialog).getByLabelText('Paid now');
+    await user.clear(paid);
+    await user.type(paid, '900');
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await waitFor(() => expect(createSale).toHaveBeenCalledTimes(1));
+    expect(createSale.mock.calls[0][0].amountPaidNow).toBe(405);
+  });
+
+  it('credit step adds a new customer inline and selects them', async () => {
+    addCustomer.mockResolvedValue({ ...customer, id: 'c2', name: 'Ama Owusu', phone: '0200000000' });
+    const { user, dialog } = await addPartAndOpen('On credit');
+    await user.click(within(dialog).getByRole('button', { name: 'Add new customer' }));
+    await user.type(within(dialog).getByLabelText('Name'), 'Ama Owusu');
+    await user.type(within(dialog).getByLabelText('Phone'), '0200000000');
+    await user.click(within(dialog).getByRole('button', { name: 'Save customer' }));
+    expect(addCustomer).toHaveBeenCalledWith({ name: 'Ama Owusu', phone: '0200000000' });
+    expect(await within(dialog).findByRole('button', { name: /Ama Owusu/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Save sale' })).toBeEnabled();
+  });
+
+  it('successful save shows SaleDone and clears the sale', async () => {
+    createSale.mockResolvedValue(makeSale({ change_given: 95, amount_received: 500 }));
+    const { user, slip, dialog, onViewSale } = await addPartAndOpen('Paid cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+
+    const done = await screen.findByRole('dialog', { name: 'Sale saved' });
+    expect(within(done).getByText('GH₵405.00')).toBeInTheDocument();
+    expect(within(slip).getByText('Tap a part to add it')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Paid cash' })).not.toBeInTheDocument();
+
+    await user.click(within(done).getByRole('button', { name: 'Print receipt' }));
+    expect(printReceipt).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
+
+    await user.click(within(done).getByRole('button', { name: 'View sale' }));
+    expect(onViewSale).toHaveBeenCalledWith('s1');
+  });
+
+  it('New sale returns to an empty Sell screen', async () => {
+    createSale.mockResolvedValue(makeSale());
+    const { user, dialog } = await addPartAndOpen('Paid cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    const done = await screen.findByRole('dialog', { name: 'Sale saved' });
+    await user.click(within(done).getByRole('button', { name: 'New sale' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Tap a part to add it')).toBeInTheDocument();
+  });
+
+  it('closes the phone slip sheet when a step opens', async () => {
+    const user = userEvent.setup();
+    render(<SellScreen onViewSale={vi.fn()} />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    await user.click(screen.getByRole('button', { name: 'Take payment' }));
+    const slipSheet = screen.getByRole('dialog', { name: 'Take payment' });
+    await user.click(within(slipSheet).getByRole('button', { name: 'Paid cash' }));
+    expect(screen.queryByRole('dialog', { name: 'Take payment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Paid cash' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Amount received')).toHaveFocus();
+  });
+});

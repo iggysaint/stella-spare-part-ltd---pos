@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import type { Product, ProductCategory } from '../../types';
+import type { Product, ProductCategory, Sale } from '../../types';
 import { productService } from '../../services/productService';
 import { Button, Chip, EmptyState, MoneyText, SearchField, Sheet } from '../../ui';
+import { CashStep } from './CashStep';
+import { CreditStep } from './CreditStep';
 import { PartRow } from './PartRow';
 import { PartTile } from './PartTile';
+import { SaleDone } from './SaleDone';
 import { SaleSlip } from './SaleSlip';
 import { saleReducer, saleTotal } from './saleState';
 import { matchesVan, VAN_FILTERS, type VanFilter } from './vehicles';
@@ -21,9 +24,6 @@ const CATEGORIES: (ProductCategory | 'All Parts')[] = [
 ];
 
 export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void }) {
-  // onViewSale is used by the checkout steps added in the next task.
-  void onViewSale;
-
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -33,6 +33,8 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
   const [van, setVan] = useState<VanFilter>('all');
   const [lines, dispatch] = useReducer(saleReducer, []);
   const [slipOpen, setSlipOpen] = useState(false);
+  const [step, setStep] = useState<'cash' | 'credit' | null>(null);
+  const [doneSale, setDoneSale] = useState<Sale | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 250);
@@ -65,10 +67,22 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
   );
   const counts = useMemo(() => new Map(lines.map((l) => [l.product.id, l.quantity])), [lines]);
   const partCount = lines.reduce((n, l) => n + l.quantity, 0);
+  const total = saleTotal(lines);
 
-  // Task 5 replaces these with the checkout steps.
-  const onPayCash = () => {};
-  const onPayCredit = () => {};
+  const openStep = (next: 'cash' | 'credit') => {
+    if (lines.length === 0) return;
+    setSlipOpen(false);
+    setStep(next);
+  };
+  const onPayCash = () => openStep('cash');
+  const onPayCredit = () => openStep('credit');
+  // The sale is cleared only here, after createSale has resolved.
+  const onSaved = (sale: Sale) => {
+    dispatch({ type: 'clear' });
+    setStep(null);
+    setDoneSale(sale);
+  };
+  const onNewSale = () => setDoneSale(null);
   const onSetQuantity = (productId: string, quantity: number) =>
     dispatch({ type: 'set', productId, quantity });
 
@@ -150,7 +164,7 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
               {partCount} {partCount === 1 ? 'part' : 'parts'} in this sale
             </p>
             <p className="whitespace-nowrap">
-              <MoneyText amount={saleTotal(lines)} size="lg" />
+              <MoneyText amount={total} size="lg" />
             </p>
           </div>
           <Button
@@ -166,6 +180,27 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
 
       <Sheet open={slipOpen} onClose={() => setSlipOpen(false)} title="Take payment">
         <SaleSlip lines={lines} onSetQuantity={onSetQuantity} onPayCash={onPayCash} onPayCredit={onPayCredit} />
+      </Sheet>
+
+      {step === 'cash' && (
+        <CashStep total={total} lines={lines} onSaved={onSaved} onBack={() => setStep(null)} />
+      )}
+      {step === 'credit' && (
+        <CreditStep total={total} lines={lines} onSaved={onSaved} onBack={() => setStep(null)} />
+      )}
+
+      <Sheet open={doneSale !== null} onClose={onNewSale} title="Sale saved">
+        {doneSale && (
+          <SaleDone
+            sale={doneSale}
+            onNewSale={onNewSale}
+            onViewSale={() => {
+              const id = doneSale.id;
+              setDoneSale(null);
+              onViewSale(id);
+            }}
+          />
+        )}
       </Sheet>
     </div>
   );

@@ -24,6 +24,18 @@ describe('ui primitives', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Sheet keeps focus on an autofocused child', () => {
+    render(
+      <Sheet open onClose={() => {}} title="Paid cash">
+        <label>
+          Amount received
+          <input autoFocus />
+        </label>
+      </Sheet>,
+    );
+    expect(screen.getByLabelText('Amount received')).toHaveFocus();
+  });
+
   it('Sheet renders nothing when closed', () => {
     render(<Sheet open={false} onClose={() => {}} title="x">hi</Sheet>);
     expect(screen.queryByRole('dialog')).toBeNull();
