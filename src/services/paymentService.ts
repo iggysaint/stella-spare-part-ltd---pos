@@ -162,17 +162,25 @@ class PaymentService {
     }));
   }
 
-  /** Read-only: PAYMENT rows with created_at in [start, end). */
+  /** Read-only: PAYMENT rows with created_at in [start, end). Pages past the 1000-row API cap. */
   async getPaymentsBetween(start: Date, end: Date): Promise<CreditTransaction[]> {
-    const { data, error } = await supabase
-      .from('credit_transactions_view')
-      .select('*')
-      .eq('type', 'PAYMENT')
-      .gte('created_at', start.toISOString())
-      .lt('created_at', end.toISOString())
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
+    const PAGE = 1000;
+    const data: any[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data: page, error } = await supabase
+        .from('credit_transactions_view')
+        .select('*')
+        .eq('type', 'PAYMENT')
+        .gte('created_at', start.toISOString())
+        .lt('created_at', end.toISOString())
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, from + PAGE - 1);
+      if (error) throw error;
+      const rows = page || [];
+      data.push(...rows);
+      if (rows.length < PAGE) break;
+    }
 
     return (data || []).map((tx: any) => ({
       id: tx.id,

@@ -27,6 +27,7 @@ vi.mock('../../services/receiptService', () => ({
 }));
 
 import { TodayScreen } from './TodayScreen';
+import { MAX_ROWS } from './drawer';
 
 const cash: Sale = {
   id: 's1',
@@ -99,6 +100,20 @@ describe('TodayScreen', () => {
     expect(within(drawer).getByText(formatCedi(405))).toBeInTheDocument();
     expect(within(drawer).getByText(formatCedi(50))).toBeInTheDocument();
     expect(within(drawer).getByText(formatCedi(100))).toBeInTheDocument();
+  });
+
+  it('drawer shows a message instead of a total when sales hit the row cap', async () => {
+    getSales.mockResolvedValue(Array.from({ length: MAX_ROWS }, (_, i) => ({ ...cash, id: `x${i}` })));
+    render(<TodayScreen />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many sales to add up for this period.');
+    const drawer = screen.getByRole('region', { name: 'Cash in the drawer' });
+    expect(within(drawer).queryByText(/GH₵/)).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('group', { name: 'Period' })).getByRole('button', { name: 'All' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Too many sales to add up for this period. Choose Today, This week or This month.',
+      ),
+    );
   });
 
   it('shows credit given and top items', async () => {

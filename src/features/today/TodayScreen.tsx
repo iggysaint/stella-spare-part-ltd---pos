@@ -4,7 +4,7 @@ import { salesService } from '../../services/salesService';
 import { paymentService } from '../../services/paymentService';
 import { reportService, type ReportSummary } from '../../services/reportService';
 import { Chip, EmptyState, MoneyText } from '../../ui';
-import { drawerSummary } from './drawer';
+import { drawerSummary, MAX_ROWS } from './drawer';
 import { PERIODS, periodRange, type Period } from './period';
 import { PastSales } from './PastSales';
 
@@ -21,6 +21,7 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
   const [period, setPeriod] = useState<Period>('today');
   const [drawerData, setDrawerData] = useState<{ sales: Sale[]; payments: CreditTransaction[] } | null>(null);
   const [drawerError, setDrawerError] = useState(false);
+  const tooMany = drawerData !== null && drawerData.sales.length >= MAX_ROWS;
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [reportError, setReportError] = useState(false);
 
@@ -80,6 +81,11 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
         {drawerError ? (
           <p role="alert" className="py-2 text-[16px] text-low">
             The drawer total could not load. Check the connection and try again.
+          </p>
+        ) : tooMany ? (
+          <p role="alert" className="py-2 text-[16px] text-low">
+            Too many sales to add up for this period.
+            {period === 'all' && ' Choose Today, This week or This month.'}
           </p>
         ) : !drawer ? (
           <p className="py-2 text-[16px] text-ink-soft">Loading...</p>

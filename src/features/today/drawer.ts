@@ -1,6 +1,9 @@
 import type { CreditTransaction, Sale } from '../../types';
 import { roundMoney } from '../../utils/currency';
 
+/** Rows one Supabase query returns at most; a result this long may be cut off. */
+export const MAX_ROWS = 1000;
+
 export type DrawerSummary = {
   cashSales: number;
   paidUpfront: number;
