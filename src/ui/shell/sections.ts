@@ -19,3 +19,19 @@ export const SECTION_TITLES: Record<Section, string> = {
   today: 'Today',
   settings: 'Settings',
 };
+
+const LEGACY_TAB_TO_SECTION: Record<string, Section> = {
+  dashboard: 'sell',
+  pos: 'sell',
+  products: 'stock',
+  customers: 'customers',
+  credit: 'customers',
+  sales: 'today',
+  reports: 'today',
+  settings: 'settings',
+};
+
+/** Maps the old screens' tab ids to the new sections; unknown ids open Sell. */
+export function legacyTabToSection(id: string): Section {
+  return LEGACY_TAB_TO_SECTION[id] ?? DEFAULT_SECTION;
+}

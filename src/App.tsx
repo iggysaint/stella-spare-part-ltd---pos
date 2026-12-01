@@ -10,7 +10,7 @@ import { receiptService } from './services/receiptService';
 import { TopBar, PhoneHeader } from './ui/shell/TopBar';
 import { StatusStrip } from './ui/shell/StatusStrip';
 import { PhoneNav } from './ui/shell/PhoneNav';
-import { DEFAULT_SECTION, type Section } from './ui/shell/sections';
+import { DEFAULT_SECTION, legacyTabToSection, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { PosScreen } from './components/pos/PosScreen';
 import { ProductsScreen } from './components/products/ProductsScreen';
@@ -19,17 +19,6 @@ import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
 import { ReportsScreen } from './components/reports/ReportsScreen';
 import { SettingsScreen } from './components/settings/SettingsScreen';
 import { ThermalReceipt } from './components/common/ThermalReceipt';
-
-const LEGACY_TAB_TO_SECTION: Record<string, Section> = {
-  dashboard: 'sell',
-  pos: 'sell',
-  products: 'stock',
-  customers: 'customers',
-  credit: 'customers',
-  sales: 'today',
-  reports: 'today',
-  settings: 'settings',
-};
 
 export default function App() {
   const [user, setUser] = useState<UserSession | null>(null);
@@ -86,7 +75,7 @@ export default function App() {
   };
 
   // Old screens still navigate with their previous tab ids; map them to sections.
-  const handleLegacyNavigate = (tab: string) => goTo(LEGACY_TAB_TO_SECTION[tab] ?? DEFAULT_SECTION);
+  const handleLegacyNavigate = (tab: string) => goTo(legacyTabToSection(tab));
 
   // If not authenticated, show two-account counter login
   if (!user || !user.isLoggedIn) {

@@ -4,9 +4,9 @@ import { StatusStrip } from './StatusStrip';
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => false }));
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TopBar } from './TopBar';
+import { TopBar, PhoneHeader } from './TopBar';
 import { PhoneNav } from './PhoneNav';
-import { NAV_SECTIONS, DEFAULT_SECTION } from './sections';
+import { NAV_SECTIONS, DEFAULT_SECTION, legacyTabToSection } from './sections';
 
 function renderBar(section: Parameters<typeof TopBar>[0]['section'] = DEFAULT_SECTION, onNavigate = vi.fn(), onLogout = vi.fn()) {
   render(<TopBar section={section} onNavigate={onNavigate} userName="Ama" onLogout={onLogout} />);
@@ -52,5 +52,27 @@ describe('app shell', () => {
   it('shell renders the offline indicator', () => {
     render(<StatusStrip />);
     expect(screen.getByText(/offline/i)).toBeInTheDocument();
+  });
+
+  it('phone header shows the section title and an account menu', async () => {
+    const onNavigate = vi.fn();
+    const onLogout = vi.fn();
+    render(<PhoneHeader section="stock" onNavigate={onNavigate} onLogout={onLogout} />);
+    expect(screen.getByRole('heading', { name: 'Stock' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Settings' }));
+    expect(onNavigate).toHaveBeenCalledWith('settings');
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+    expect(onLogout).toHaveBeenCalled();
+  });
+
+  it('maps old tab ids to sections', () => {
+    expect(legacyTabToSection('pos')).toBe('sell');
+    expect(legacyTabToSection('products')).toBe('stock');
+    expect(legacyTabToSection('credit')).toBe('customers');
+    expect(legacyTabToSection('reports')).toBe('today');
+    expect(legacyTabToSection('dashboard')).toBe('sell');
+    expect(legacyTabToSection('nonsense')).toBe('sell');
   });
 });
