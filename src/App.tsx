@@ -11,12 +11,12 @@ import { TopBar, PhoneHeader } from './ui/shell/TopBar';
 import { StatusStrip } from './ui/shell/StatusStrip';
 import { PhoneNav } from './ui/shell/PhoneNav';
 import { DEFAULT_SECTION, type Section } from './ui/shell/sections';
-import { LoginScreen } from './components/auth/LoginScreen';
+import { LoginScreen } from './features/account/LoginScreen';
 import { SellScreen } from './features/sell/SellScreen';
 import { StockScreen } from './features/stock/StockScreen';
 import { CustomersScreen } from './features/customers/CustomersScreen';
 import { TodayScreen } from './features/today/TodayScreen';
-import { SettingsScreen } from './components/settings/SettingsScreen';
+import { SettingsScreen } from './features/account/SettingsScreen';
 import { ThermalReceipt } from './components/common/ThermalReceipt';
 
 export default function App() {

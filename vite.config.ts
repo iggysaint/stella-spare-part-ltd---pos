@@ -3,7 +3,6 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'crypto';
 import path from 'path';
-/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -73,7 +72,7 @@ export default defineConfig(({ mode }) => {
           name: 'Stella Spare Part Ltd',
           short_name: 'Stella POS',
           description: 'Point of sale and inventory management for Stella Spare Part Ltd.',
-          theme_color: '#534AB7',
+          theme_color: '#2B67AE',
           background_color: '#FFFFFF',
           display: 'standalone',
           start_url: '/',

@@ -10,7 +10,7 @@ vi.mock('./services/authService', () => ({
   },
 }));
 vi.mock('./services/receiptService', () => ({ receiptService: { formatReceipt: vi.fn() } }));
-vi.mock('./components/auth/LoginScreen', () => ({ LoginScreen: () => <div>login</div> }));
+vi.mock('./features/account/LoginScreen', () => ({ LoginScreen: () => <div>login</div> }));
 vi.mock('./features/sell/SellScreen', () => ({
   SellScreen: ({ onViewSale }: { onViewSale: (id: string) => void }) => (
     <button onClick={() => onViewSale('s1')}>view sale stub</button>
@@ -21,7 +21,7 @@ vi.mock('./features/today/TodayScreen', () => ({
 }));
 vi.mock('./features/stock/StockScreen', () => ({ StockScreen: () => <div>products</div> }));
 vi.mock('./features/customers/CustomersScreen', () => ({ CustomersScreen: () => <div>customers</div> }));
-vi.mock('./components/settings/SettingsScreen', () => ({ SettingsScreen: () => <div>settings</div> }));
+vi.mock('./features/account/SettingsScreen', () => ({ SettingsScreen: () => <div>settings</div> }));
 vi.mock('./components/common/ThermalReceipt', () => ({ ThermalReceipt: () => null }));
 vi.mock('./hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 
