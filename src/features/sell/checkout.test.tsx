@@ -28,6 +28,7 @@ vi.mock('../../services/receiptService', () => ({
 import { SellScreen } from './SellScreen';
 import { CashStep } from './CashStep';
 import type { SaleLine } from './saleState';
+import { saleErrorMessage } from './useCheckout';
 
 function makeProduct(overrides: Partial<Product> = {}): Product {
   return {
@@ -275,5 +276,34 @@ describe('checkout', () => {
     expect(screen.queryByRole('dialog', { name: 'Take payment' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Paid cash' })).toBeInTheDocument();
     expect(screen.getByLabelText('Amount received')).toHaveFocus();
+  });
+
+  it('connection error shows internet message', () => {
+    expect(saleErrorMessage(new TypeError('Load failed'))).toBe(SAVE_ERROR);
+    expect(saleErrorMessage(new Error('Failed to fetch'))).toBe(SAVE_ERROR);
+    expect(saleErrorMessage(new Error('Network request timeout'))).toBe(SAVE_ERROR);
+    expect(saleErrorMessage(undefined)).toBe(SAVE_ERROR);
+    expect(saleErrorMessage(new Error(''))).toBe(SAVE_ERROR);
+    const spy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(saleErrorMessage(new Error('Insufficient stock for Brake pads'))).toBe(SAVE_ERROR);
+    spy.mockRestore();
+  });
+
+  it('validation error shows its message', async () => {
+    expect(saleErrorMessage(new Error('Amount received cannot be less than the total sale amount.'))).toBe(
+      "The sale wasn't saved. Amount received cannot be less than the total sale amount.",
+    );
+    expect(saleErrorMessage({ message: 'Insufficient stock for Brake pads (front)' })).toBe(
+      "The sale wasn't saved. Insufficient stock for Brake pads (front)",
+    );
+
+    createSale.mockRejectedValue(new Error('Insufficient stock for Brake pads (front)'));
+    const { user, slip, dialog } = await addPartAndOpen('Paid cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    expect(
+      await screen.findByText("The sale wasn't saved. Insufficient stock for Brake pads (front)"),
+    ).toBeInTheDocument();
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
   });
 });
