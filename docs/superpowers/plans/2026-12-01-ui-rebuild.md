@@ -115,7 +115,7 @@
   - `hiace chip does not match a Sprinter-only part` → false
   - `vanLabel shortens names` → `"Sprinter / HiAce"`
   - `quickCashAmounts(405)` → `[405, 450, 500]`
-  - `quickCashAmounts(400)` → `[400, 450, 500]`
+  - `quickCashAmounts(400)` → `[400, 500]`
   - `caps quantity at stock`: stock 2, add three times → quantity 2
   - `cannot add out-of-stock part`: stock 0 → state unchanged
   - `set 0 removes line`
