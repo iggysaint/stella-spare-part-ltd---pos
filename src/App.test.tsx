@@ -11,9 +11,9 @@ vi.mock('./services/authService', () => ({
 }));
 vi.mock('./services/receiptService', () => ({ receiptService: { formatReceipt: vi.fn() } }));
 vi.mock('./components/auth/LoginScreen', () => ({ LoginScreen: () => <div>login</div> }));
-vi.mock('./components/pos/PosScreen', () => ({
-  PosScreen: ({ onViewSaleHistory }: { onViewSaleHistory: (id: string) => void }) => (
-    <button onClick={() => onViewSaleHistory('s1')}>view sale stub</button>
+vi.mock('./features/sell/SellScreen', () => ({
+  SellScreen: ({ onViewSale }: { onViewSale: (id: string) => void }) => (
+    <button onClick={() => onViewSale('s1')}>view sale stub</button>
   ),
 }));
 vi.mock('./components/sales/SalesHistoryScreen', () => ({

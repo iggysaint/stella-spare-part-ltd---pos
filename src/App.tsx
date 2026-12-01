@@ -12,7 +12,7 @@ import { StatusStrip } from './ui/shell/StatusStrip';
 import { PhoneNav } from './ui/shell/PhoneNav';
 import { DEFAULT_SECTION, legacyTabToSection, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
-import { PosScreen } from './components/pos/PosScreen';
+import { SellScreen } from './features/sell/SellScreen';
 import { ProductsScreen } from './components/products/ProductsScreen';
 import { CustomersScreen } from './components/customers/CustomersScreen';
 import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
@@ -96,12 +96,11 @@ export default function App() {
 
       <main className="flex-1 w-full">
         {section === 'sell' && (
-          <PosScreen
-            onViewSaleHistory={(saleId) => {
+          <SellScreen
+            onViewSale={(saleId) => {
               setSelectedSaleId(saleId);
               setSection('today');
             }}
-            onNavigate={handleLegacyNavigate}
           />
         )}
 

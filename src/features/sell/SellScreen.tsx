@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import type { Product, ProductCategory } from '../../types';
+import { productService } from '../../services/productService';
+import { Button, Chip, EmptyState, MoneyText, SearchField, Sheet } from '../../ui';
+import { PartRow } from './PartRow';
+import { PartTile } from './PartTile';
+import { SaleSlip } from './SaleSlip';
+import { saleReducer, saleTotal } from './saleState';
+import { matchesVan, VAN_FILTERS, type VanFilter } from './vehicles';
+
+const CATEGORIES: (ProductCategory | 'All Parts')[] = [
+  'All Parts',
+  'Brakes',
+  'Engine',
+  'Suspension',
+  'Cooling',
+  'Electrical',
+  'Transmission',
+  'Fuel',
+  'Body/Van',
+];
+
+export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void }) {
+  // onViewSale is used by the checkout steps added in the next task.
+  void onViewSale;
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [category, setCategory] = useState<ProductCategory | 'All Parts'>('All Parts');
+  const [van, setVan] = useState<VanFilter>('all');
+  const [lines, dispatch] = useReducer(saleReducer, []);
+  const [slipOpen, setSlipOpen] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query), 250);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    productService
+      .getProducts({ searchQuery: debounced, category })
+      .then((p) => {
+        if (!cancelled) setProducts(p);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debounced, category]);
+
+  const visible = useMemo(
+    () => products.filter((p) => matchesVan(p.compatible_vehicles, van)),
+    [products, van],
+  );
+  const counts = useMemo(() => new Map(lines.map((l) => [l.product.id, l.quantity])), [lines]);
+  const partCount = lines.reduce((n, l) => n + l.quantity, 0);
+
+  // Task 5 replaces these with the checkout steps.
+  const onPayCash = () => {};
+  const onPayCredit = () => {};
+  const onSetQuantity = (productId: string, quantity: number) =>
+    dispatch({ type: 'set', productId, quantity });
+
+  return (
+    <div className="grid gap-4 px-4 pb-44 pt-4 md:grid-cols-[1fr_320px] md:px-5 md:pb-6">
+      <section className="min-w-0">
+        <SearchField value={query} onChange={setQuery} placeholder="Find a part, e.g. brake pad" />
+        <div className="my-3.5 flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label="Van">
+            {VAN_FILTERS.map((f) => (
+              <Chip key={f.id} selected={van === f.id} onClick={() => setVan(f.id)}>
+                {f.label}
+              </Chip>
+            ))}
+          </div>
+          <label className="shrink-0">
+            <span className="sr-only">Category</span>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ProductCategory | 'All Parts')}
+              className="min-h-[44px] max-w-[9.5rem] rounded-[14px] border border-line bg-surface px-3 text-[15px] text-ink"
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'All Parts' ? 'All categories' : c}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {error ? (
+          <EmptyState title="Parts could not load. Check the connection and try again." />
+        ) : loading && products.length === 0 ? (
+          <p className="py-8 text-center text-[16px] text-ink-soft">Loading parts...</p>
+        ) : visible.length === 0 ? (
+          <EmptyState title="No parts found" />
+        ) : (
+          <>
+            <div
+              data-testid="part-tiles"
+              className="hidden grid-cols-3 gap-2.5 md:grid min-[1200px]:grid-cols-4"
+            >
+              {visible.map((p) => (
+                <PartTile
+                  key={p.id}
+                  product={p}
+                  count={counts.get(p.id) ?? 0}
+                  onAdd={() => dispatch({ type: 'add', product: p })}
+                />
+              ))}
+            </div>
+            <ul data-testid="part-rows" className="md:hidden">
+              {visible.map((p) => (
+                <PartRow
+                  key={p.id}
+                  product={p}
+                  count={counts.get(p.id) ?? 0}
+                  onAdd={() => dispatch({ type: 'add', product: p })}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <aside
+        aria-label="Sale slip"
+        className="hidden self-start rounded-[22px] bg-sky p-[18px] md:sticky md:top-4 md:block"
+      >
+        <SaleSlip lines={lines} onSetQuantity={onSetQuantity} onPayCash={onPayCash} onPayCredit={onPayCredit} />
+      </aside>
+
+      {/* Phone sale bar, sits above the fixed PhoneNav */}
+      <div className="no-print fixed inset-x-2.5 bottom-[68px] z-20 md:hidden">
+        <div className="flex items-center justify-between gap-3 rounded-[18px] bg-action p-3.5 text-surface">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium opacity-90">
+              {partCount} {partCount === 1 ? 'part' : 'parts'} in this sale
+            </p>
+            <p className="whitespace-nowrap">
+              <MoneyText amount={saleTotal(lines)} size="lg" />
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={lines.length === 0}
+            onClick={() => setSlipOpen(true)}
+            className="shrink-0 px-4 font-extrabold"
+          >
+            Take payment
+          </Button>
+        </div>
+      </div>
+
+      <Sheet open={slipOpen} onClose={() => setSlipOpen(false)} title="Take payment">
+        <SaleSlip lines={lines} onSetQuantity={onSetQuantity} onPayCash={onPayCash} onPayCredit={onPayCredit} />
+      </Sheet>
+    </div>
+  );
+}
