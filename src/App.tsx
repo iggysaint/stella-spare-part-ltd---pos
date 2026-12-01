@@ -14,7 +14,7 @@ import { DEFAULT_SECTION, legacyTabToSection, type Section } from './ui/shell/se
 import { LoginScreen } from './components/auth/LoginScreen';
 import { SellScreen } from './features/sell/SellScreen';
 import { StockScreen } from './features/stock/StockScreen';
-import { CustomersScreen } from './components/customers/CustomersScreen';
+import { CustomersScreen } from './features/customers/CustomersScreen';
 import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
 import { ReportsScreen } from './components/reports/ReportsScreen';
 import { SettingsScreen } from './components/settings/SettingsScreen';

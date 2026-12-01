@@ -1,10 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Sale } from '../../types';
 import { salesService, type CreateSaleInput } from '../../services/salesService';
+import { saveErrorMessage } from '../../ui/errors';
 
 export const SAVE_SALE_ERROR = "The sale wasn't saved. Check the internet connection and try again.";
-
-const CONNECTION_PATTERN = /fetch|network|timeout/i;
 
 /**
  * Turns a createSale failure into text that says what went wrong:
@@ -12,14 +11,7 @@ const CONNECTION_PATTERN = /fetch|network|timeout/i;
  * message (validation, stock) is shown after "The sale wasn't saved. ".
  */
 export function saleErrorMessage(err: unknown): string {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return SAVE_SALE_ERROR;
-  if (err instanceof TypeError) return SAVE_SALE_ERROR;
-  const message =
-    err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
-      ? err.message.trim()
-      : '';
-  if (!message || CONNECTION_PATTERN.test(message)) return SAVE_SALE_ERROR;
-  return `The sale wasn't saved. ${message}`;
+  return saveErrorMessage(err, "The sale wasn't saved. ", SAVE_SALE_ERROR);
 }
 
 /**
