@@ -8,6 +8,7 @@ import { UserSession, Sale } from './types';
 import { authService } from './services/authService';
 import { receiptService } from './services/receiptService';
 import { TopBar, PhoneHeader } from './ui/shell/TopBar';
+import { StatusStrip } from './ui/shell/StatusStrip';
 import { PhoneNav } from './ui/shell/PhoneNav';
 import { DEFAULT_SECTION, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -101,6 +102,8 @@ export default function App() {
         onLogout={handleLogout}
       />
       <PhoneHeader section={section} onNavigate={goTo} onLogout={handleLogout} />
+
+      <StatusStrip />
 
       <main className="flex-1 w-full">
         {section === 'sell' && (

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { StatusStrip } from './StatusStrip';
+
+vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => false }));
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TopBar } from './TopBar';
@@ -44,5 +47,10 @@ describe('app shell', () => {
     await userEvent.click(screen.getByRole('button', { name: /Account/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
     expect(onLogout).toHaveBeenCalled();
+  });
+
+  it('shell renders the offline indicator', () => {
+    render(<StatusStrip />);
+    expect(screen.getByText(/offline/i)).toBeInTheDocument();
   });
 });
