@@ -161,6 +161,32 @@ class PaymentService {
       created_at: tx.created_at,
     }));
   }
+
+  /** Read-only: PAYMENT rows with created_at in [start, end). */
+  async getPaymentsBetween(start: Date, end: Date): Promise<CreditTransaction[]> {
+    const { data, error } = await supabase
+      .from('credit_transactions_view')
+      .select('*')
+      .eq('type', 'PAYMENT')
+      .gte('created_at', start.toISOString())
+      .lt('created_at', end.toISOString())
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    return (data || []).map((tx: any) => ({
+      id: tx.id,
+      customer_id: tx.customer_id,
+      sale_id: tx.sale_id,
+      type: tx.type,
+      amount: Number(tx.amount),
+      balance_after: Number(tx.balance_after),
+      payment_method: tx.payment_method,
+      reference: tx.reference,
+      notes: tx.notes,
+      created_at: tx.created_at,
+    }));
+  }
 }
 
 export const paymentService = new PaymentService();

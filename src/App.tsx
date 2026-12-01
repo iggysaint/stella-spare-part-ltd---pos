@@ -10,13 +10,12 @@ import { receiptService } from './services/receiptService';
 import { TopBar, PhoneHeader } from './ui/shell/TopBar';
 import { StatusStrip } from './ui/shell/StatusStrip';
 import { PhoneNav } from './ui/shell/PhoneNav';
-import { DEFAULT_SECTION, legacyTabToSection, type Section } from './ui/shell/sections';
+import { DEFAULT_SECTION, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { SellScreen } from './features/sell/SellScreen';
 import { StockScreen } from './features/stock/StockScreen';
 import { CustomersScreen } from './features/customers/CustomersScreen';
-import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
-import { ReportsScreen } from './components/reports/ReportsScreen';
+import { TodayScreen } from './features/today/TodayScreen';
 import { SettingsScreen } from './components/settings/SettingsScreen';
 import { ThermalReceipt } from './components/common/ThermalReceipt';
 
@@ -74,9 +73,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Old screens still navigate with their previous tab ids; map them to sections.
-  const handleLegacyNavigate = (tab: string) => goTo(legacyTabToSection(tab));
-
   // If not authenticated, show two-account counter login
   if (!user || !user.isLoggedIn) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
@@ -108,12 +104,7 @@ export default function App() {
 
         {section === 'customers' && <CustomersScreen />}
 
-        {section === 'today' && (
-          <>
-            <SalesHistoryScreen initialSaleId={selectedSaleId} onNavigate={handleLegacyNavigate} />
-            <ReportsScreen />
-          </>
-        )}
+        {section === 'today' && <TodayScreen initialSaleId={selectedSaleId} />}
 
         {section === 'settings' && <SettingsScreen onLogout={handleLogout} user={user} />}
       </main>

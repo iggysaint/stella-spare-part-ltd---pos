@@ -16,12 +16,9 @@ vi.mock('./features/sell/SellScreen', () => ({
     <button onClick={() => onViewSale('s1')}>view sale stub</button>
   ),
 }));
-vi.mock('./components/sales/SalesHistoryScreen', () => ({
-  SalesHistoryScreen: ({ initialSaleId }: { initialSaleId?: string }) => (
-    <div>history {initialSaleId}</div>
-  ),
+vi.mock('./features/today/TodayScreen', () => ({
+  TodayScreen: ({ initialSaleId }: { initialSaleId?: string }) => <div>today {initialSaleId}</div>,
 }));
-vi.mock('./components/reports/ReportsScreen', () => ({ ReportsScreen: () => <div>reports</div> }));
 vi.mock('./features/stock/StockScreen', () => ({ StockScreen: () => <div>products</div> }));
 vi.mock('./features/customers/CustomersScreen', () => ({ CustomersScreen: () => <div>customers</div> }));
 vi.mock('./components/settings/SettingsScreen', () => ({ SettingsScreen: () => <div>settings</div> }));
@@ -33,7 +30,6 @@ describe('App wiring', () => {
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
     render(<App />);
     await userEvent.click(await screen.findByText('view sale stub'));
-    expect(await screen.findByText('history s1')).toBeInTheDocument();
-    expect(screen.getByText('reports')).toBeInTheDocument();
+    expect(await screen.findByText('today s1')).toBeInTheDocument();
   });
 });
