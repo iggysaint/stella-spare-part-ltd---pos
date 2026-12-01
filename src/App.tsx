@@ -13,7 +13,7 @@ import { PhoneNav } from './ui/shell/PhoneNav';
 import { DEFAULT_SECTION, legacyTabToSection, type Section } from './ui/shell/sections';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { SellScreen } from './features/sell/SellScreen';
-import { ProductsScreen } from './components/products/ProductsScreen';
+import { StockScreen } from './features/stock/StockScreen';
 import { CustomersScreen } from './components/customers/CustomersScreen';
 import { SalesHistoryScreen } from './components/sales/SalesHistoryScreen';
 import { ReportsScreen } from './components/reports/ReportsScreen';
@@ -104,7 +104,7 @@ export default function App() {
           />
         )}
 
-        {section === 'stock' && <ProductsScreen />}
+        {section === 'stock' && <StockScreen />}
 
         {section === 'customers' && <CustomersScreen />}
 

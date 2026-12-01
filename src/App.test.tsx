@@ -22,7 +22,7 @@ vi.mock('./components/sales/SalesHistoryScreen', () => ({
   ),
 }));
 vi.mock('./components/reports/ReportsScreen', () => ({ ReportsScreen: () => <div>reports</div> }));
-vi.mock('./components/products/ProductsScreen', () => ({ ProductsScreen: () => <div>products</div> }));
+vi.mock('./features/stock/StockScreen', () => ({ StockScreen: () => <div>products</div> }));
 vi.mock('./components/customers/CustomersScreen', () => ({ CustomersScreen: () => <div>customers</div> }));
 vi.mock('./components/settings/SettingsScreen', () => ({ SettingsScreen: () => <div>settings</div> }));
 vi.mock('./components/common/ThermalReceipt', () => ({ ThermalReceipt: () => null }));
