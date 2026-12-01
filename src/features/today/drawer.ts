@@ -13,6 +13,9 @@ export type DrawerSummary = {
 
 /**
  * Cash the owner should find in the till.
+ * Throws if a PAYMENT row has no sale_id field at all (undefined, not null): then
+ * the query did not return the column and debt payments cannot be told apart
+ * from upfront ones, so no total is safer than a wrong one.
  * Payments linked to a sale (sale_id set) are the upfront part of a credit sale,
  * already counted in paidUpfront, so only unlinked PAYMENT rows count as debt payments.
  */
@@ -25,6 +28,9 @@ export function drawerSummary(sales: Sale[], payments: CreditTransaction[]): Dra
     else if (s.payment_method === 'CREDIT') paidUpfront = roundMoney(paidUpfront + s.amount_paid_now);
   }
   for (const p of payments) {
+    if (p.type === 'PAYMENT' && p.sale_id === undefined) {
+      throw new Error('Payment row is missing sale_id; cannot add up the drawer.');
+    }
     if (p.type === 'PAYMENT' && p.sale_id === null) debtPayments = roundMoney(debtPayments + p.amount);
   }
   return {

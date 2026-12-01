@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { CreditTransaction, Sale } from '../../types';
+import { useEffect, useState } from 'react';
 import { salesService } from '../../services/salesService';
 import { paymentService } from '../../services/paymentService';
 import { reportService, type ReportSummary } from '../../services/reportService';
 import { Chip, EmptyState, MoneyText } from '../../ui';
-import { drawerSummary, MAX_ROWS } from './drawer';
+import { drawerSummary, MAX_ROWS, type DrawerSummary } from './drawer';
 import { PERIODS, periodRange, type Period } from './period';
 import { PastSales } from './PastSales';
 
@@ -19,23 +18,32 @@ function Part({ label, amount }: { label: string; amount: number }) {
 
 export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }) {
   const [period, setPeriod] = useState<Period>('today');
-  const [drawerData, setDrawerData] = useState<{ sales: Sale[]; payments: CreditTransaction[] } | null>(null);
+  // `tooMany` is set instead of a summary when sales hit the row cap.
+  const [drawer, setDrawer] = useState<DrawerSummary | null>(null);
+  const [tooMany, setTooMany] = useState(false);
   const [drawerError, setDrawerError] = useState(false);
-  const tooMany = drawerData !== null && drawerData.sales.length >= MAX_ROWS;
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [reportError, setReportError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    setDrawerData(null);
+    setDrawer(null);
+    setTooMany(false);
     setDrawerError(false);
     const { start, end } = periodRange(period);
     // Both must load; a drawer total built from only one of them would be wrong.
     Promise.all([salesService.getSales({ period }), paymentService.getPaymentsBetween(start, end)])
       .then(([sales, payments]) => {
-        if (!cancelled) setDrawerData({ sales, payments });
+        if (cancelled) return;
+        if (sales.length >= MAX_ROWS) {
+          setTooMany(true);
+          return;
+        }
+        // Throws (and shows the drawer error) if payments lack sale_id.
+        setDrawer(drawerSummary(sales, payments));
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('Drawer total failed:', err);
         if (!cancelled) setDrawerError(true);
       });
     return () => {
@@ -59,11 +67,6 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
       cancelled = true;
     };
   }, [period]);
-
-  const drawer = useMemo(
-    () => (drawerData ? drawerSummary(drawerData.sales, drawerData.payments) : null),
-    [drawerData],
-  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-28 pt-4 md:px-5 md:pb-6">
@@ -108,12 +111,29 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
           <EmptyState title="The report could not load. Check the connection and try again." />
         ) : !report ? (
           <p className="py-4 text-[16px] text-ink-soft">Loading report...</p>
+        ) : report.transactionsCount >= MAX_ROWS ? (
+          // The report is built from at most MAX_ROWS sales, so its numbers may be cut short.
+          <p role="alert" className="py-2 text-[16px] text-low">
+            Too many sales to add up for this period.
+          </p>
         ) : (
           <>
-            <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px] text-ink">
-              <span className="font-bold">Credit given</span>
-              <MoneyText amount={report.creditSales} size="md" />
-            </p>
+            <ul aria-label="Sales totals" className="space-y-1">
+              <li className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px] text-ink">
+                <span className="font-bold">Total sales</span>
+                <MoneyText amount={report.totalSales} size="md" />
+              </li>
+              <li className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px] text-ink">
+                <span className="font-bold">Number of sales</span>
+                <span className="font-bold" style={{ fontFeatureSettings: '"tnum"' }}>
+                  {report.transactionsCount}
+                </span>
+              </li>
+              <li className="flex flex-wrap items-baseline justify-between gap-x-3 text-[16px] text-ink">
+                <span className="font-bold">Credit given</span>
+                <MoneyText amount={report.creditSales} size="md" />
+              </li>
+            </ul>
             <h2 className="mb-1 mt-4 text-[20px] font-bold text-ink">Top items</h2>
             {report.topProducts.length === 0 ? (
               <p className="py-2 text-[16px] text-ink-soft">No items sold yet</p>

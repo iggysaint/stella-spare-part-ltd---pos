@@ -48,6 +48,45 @@ describe('getPaymentsBetween', () => {
     expect(rows[0]).toMatchObject({ id: 't1', sale_id: null, amount: 100.5, balance_after: 20 });
   });
 
+  it('pages oldest first so a new payment cannot shift a row into the next page', async () => {
+    await paymentService.getPaymentsBetween(new Date(0), new Date());
+    const orders = calls.filter(([m]) => m === 'order').map(([, a]) => a);
+    expect(orders).toEqual([
+      ['created_at', { ascending: true }],
+      ['id', { ascending: true }],
+    ]);
+  });
+
+  it('keeps sale_id undefined when the view does not return it', async () => {
+    result = {
+      data: [
+        {
+          id: 't1', customer_id: 'c1', type: 'PAYMENT', amount: '10', balance_after: '0',
+          payment_method: 'CASH', reference: null, notes: null, created_at: '2026-12-01T10:00:00Z',
+        },
+      ],
+      error: null,
+    };
+    const rows = await paymentService.getPaymentsBetween(new Date(0), new Date());
+    expect(rows[0].sale_id).toBeUndefined();
+    expect('sale_id' in rows[0]).toBe(true);
+  });
+
+  it('drops a row repeated across pages', async () => {
+    const row = (i: number) => ({
+      id: `t${i}`, customer_id: 'c1', sale_id: null, type: 'PAYMENT', amount: 1,
+      balance_after: 0, payment_method: 'CASH', reference: null, notes: null,
+      created_at: '2026-12-01T10:00:00Z',
+    });
+    queue = [
+      { data: Array.from({ length: 1000 }, (_, i) => row(i)), error: null },
+      { data: [row(999), row(1000)], error: null },
+    ];
+    const rows = await paymentService.getPaymentsBetween(new Date(0), new Date());
+    expect(rows.map((r) => r.id).filter((id) => id === 't999')).toHaveLength(1);
+    expect(rows).toHaveLength(1001);
+  });
+
   it('throws when the query fails', async () => {
     result = { data: null, error: new Error('boom') };
     await expect(paymentService.getPaymentsBetween(new Date(), new Date())).rejects.toThrow('boom');

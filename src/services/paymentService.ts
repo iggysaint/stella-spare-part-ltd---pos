@@ -166,6 +166,10 @@ class PaymentService {
   async getPaymentsBetween(start: Date, end: Date): Promise<CreditTransaction[]> {
     const PAGE = 1000;
     const data: any[] = [];
+    const seen = new Set<string>();
+    // Oldest first: a payment recorded while paging lands at the end, so it
+    // cannot shift a row from one page into the next and count it twice.
+    // Rows repeated across pages are still dropped by id, just in case.
     for (let from = 0; ; from += PAGE) {
       const { data: page, error } = await supabase
         .from('credit_transactions_view')
@@ -173,18 +177,24 @@ class PaymentService {
         .eq('type', 'PAYMENT')
         .gte('created_at', start.toISOString())
         .lt('created_at', end.toISOString())
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: true })
         .order('id', { ascending: true })
         .range(from, from + PAGE - 1);
       if (error) throw error;
       const rows = page || [];
-      data.push(...rows);
+      for (const row of rows) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        data.push(row);
+      }
       if (rows.length < PAGE) break;
     }
 
     return (data || []).map((tx: any) => ({
       id: tx.id,
       customer_id: tx.customer_id,
+      // Left as-is: undefined (column missing) must stay distinct from null
+      // (not linked to a sale) so the drawer can refuse to add up.
       sale_id: tx.sale_id,
       type: tx.type,
       amount: Number(tx.amount),

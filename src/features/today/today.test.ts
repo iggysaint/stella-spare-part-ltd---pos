@@ -66,6 +66,20 @@ describe('drawerSummary', () => {
   });
 });
 
+describe('drawerSummary without sale_id', () => {
+  it('drawer refuses a total when sale_id is missing', () => {
+    const missing = payment({ id: 'p1', amount: 100 }) as Partial<CreditTransaction>;
+    delete missing.sale_id;
+    expect(() => drawerSummary(sales, [missing as CreditTransaction])).toThrow(/sale_id/);
+  });
+
+  it('a non-PAYMENT row without sale_id does not matter', () => {
+    const other = payment({ id: 'p1', amount: 100, type: 'CREDIT_SALE' }) as Partial<CreditTransaction>;
+    delete other.sale_id;
+    expect(drawerSummary(sales, [other as CreditTransaction]).total).toBe(455);
+  });
+});
+
 describe('periodRange', () => {
   // Wednesday 2026-12-02 15:30 local
   const now = new Date(2026, 11, 2, 15, 30, 0);

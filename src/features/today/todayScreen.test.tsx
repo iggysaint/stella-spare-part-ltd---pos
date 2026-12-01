@@ -144,6 +144,44 @@ describe('TodayScreen', () => {
     expect(within(drawer).queryByText(/GH₵/)).not.toBeInTheDocument();
   });
 
+  it('drawer refuses a total when sale_id is missing', async () => {
+    const { sale_id: _drop, ...noSaleId } = pay('p1', null, 100);
+    void _drop;
+    getPaymentsBetween.mockResolvedValue([noSaleId]);
+    render(<TodayScreen />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/drawer total could not load/i);
+    const drawer = screen.getByRole('region', { name: 'Cash in the drawer' });
+    expect(within(drawer).queryByText(/GH₵/)).not.toBeInTheDocument();
+  });
+
+  it('shows total sales and number of sales for the period', async () => {
+    render(<TodayScreen />);
+    const report = await screen.findByRole('region', { name: 'Sales report' });
+    const total = await within(report).findByText('Total sales');
+    expect(total.parentElement).toHaveTextContent(formatCedi(705));
+    expect(within(report).getByText('Number of sales').parentElement).toHaveTextContent('2');
+    expect(within(report).getByText('Credit given').parentElement).toHaveTextContent(formatCedi(300));
+  });
+
+  it('report shows a message instead of numbers when sales hit the row cap', async () => {
+    getReport.mockResolvedValue({
+      period: 'today',
+      totalSales: 99999,
+      transactionsCount: MAX_ROWS,
+      cashSales: 99999,
+      creditSales: 0,
+      totalOutstandingCredit: 0,
+      topProducts: [{ id: 'p1', name: 'Brake pad', category: 'Brakes', quantitySold: 3, totalRevenue: 405 }],
+    });
+    render(<TodayScreen />);
+    const report = await screen.findByRole('region', { name: 'Sales report' });
+    expect(await within(report).findByText('Too many sales to add up for this period.')).toBeInTheDocument();
+    expect(within(report).queryByText('Total sales')).not.toBeInTheDocument();
+    expect(within(report).queryByText('Credit given')).not.toBeInTheDocument();
+    expect(within(report).queryByRole('list', { name: 'Top items' })).not.toBeInTheDocument();
+    expect(within(report).queryByText(/GH₵/)).not.toBeInTheDocument();
+  });
+
   it('reloads with the chosen period', async () => {
     render(<TodayScreen />);
     await screen.findByText(formatCedi(555));
