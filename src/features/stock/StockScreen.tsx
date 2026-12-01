@@ -11,12 +11,14 @@ type CategoryFilter = ProductCategory | 'All Parts';
 
 function StockRow({
   product,
+  pending,
   onAdjust,
   onPrice,
   onEdit,
   onRemove,
 }: {
   product: Product;
+  pending: boolean;
   onAdjust(id: string, delta: number): void;
   onPrice(id: string, price: number): Promise<boolean>;
   onEdit(p: Product): void;
@@ -115,7 +117,7 @@ function StockRow({
         <button
           type="button"
           aria-label={`Take one ${product.name}`}
-          disabled={out}
+          disabled={out || pending}
           onClick={() => onAdjust(product.id, -1)}
           className={`${stepBtn} bg-sky text-action`}
         >
@@ -127,6 +129,7 @@ function StockRow({
         <button
           type="button"
           aria-label={`Add one ${product.name}`}
+          disabled={pending}
           onClick={() => onAdjust(product.id, 1)}
           className={`${stepBtn} bg-action text-surface`}
         >
@@ -159,6 +162,9 @@ export function StockScreen() {
   const [category, setCategory] = useState<CategoryFilter>('All Parts');
   const [van, setVan] = useState<VanFilter>('all');
   const [reloadKey, setReloadKey] = useState(0);
+  // Part ids with a stock adjustment in flight; a ref guards against same-tick double taps.
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const pendingRef = useRef<Set<string>>(new Set());
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | undefined>(undefined);
   const [removing, setRemoving] = useState<Product | null>(null);
@@ -199,13 +205,23 @@ export function StockScreen() {
   const patch = (id: string, change: Partial<Product>) =>
     setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...change } : p)));
 
+  const setPending = (id: string, on: boolean) => {
+    if (on) pendingRef.current.add(id);
+    else pendingRef.current.delete(id);
+    setPendingIds(new Set(pendingRef.current));
+  };
+
   const onAdjust = async (id: string, delta: number) => {
+    if (pendingRef.current.has(id)) return;
+    setPending(id, true);
     setActionError(null);
     try {
       const qty = await productService.quickAdjustStock(id, delta);
       patch(id, { stock_quantity: qty });
     } catch {
       setActionError('Could not change the stock. Please try again.');
+    } finally {
+      setPending(id, false);
     }
   };
 
@@ -251,7 +267,7 @@ export function StockScreen() {
 
   const renderRows = (list: Product[]) =>
     list.map((p) => (
-      <StockRow key={p.id} product={p} onAdjust={onAdjust} onPrice={onPrice} onEdit={openEdit} onRemove={setRemoving} />
+      <StockRow key={p.id} product={p} pending={pendingIds.has(p.id)} onAdjust={onAdjust} onPrice={onPrice} onEdit={openEdit} onRemove={setRemoving} />
     ));
 
   return (

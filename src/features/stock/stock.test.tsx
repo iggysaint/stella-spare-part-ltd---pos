@@ -68,6 +68,21 @@ describe('StockScreen', () => {
     expect(await screen.findByText('11')).toBeInTheDocument();
   });
 
+  it('double tap on plus one sends one adjustment while pending', async () => {
+    let resolve!: (n: number) => void;
+    quickAdjustStock.mockReturnValue(new Promise<number>((r) => (resolve = r)));
+    render(<StockScreen />);
+    const plus = await screen.findByRole('button', { name: 'Add one Brake pads (front)' });
+    await userEvent.click(plus);
+    await userEvent.click(plus);
+    expect(quickAdjustStock).toHaveBeenCalledTimes(1);
+    expect(plus).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add one Oil filter' })).toBeEnabled();
+    resolve(11);
+    expect(await screen.findByText('11')).toBeInTheDocument();
+    expect(plus).toBeEnabled();
+  });
+
   it('minus one is disabled at zero stock', async () => {
     getProducts.mockResolvedValue([makeProduct({ stock_quantity: 0 })]);
     render(<StockScreen />);
