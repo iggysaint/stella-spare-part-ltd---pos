@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Product, ProductCategory } from '../../types';
 import { productService } from '../../services/productService';
-import { parseCediInput, roundMoney } from '../../utils/currency';
+import { roundMoney } from '../../utils/currency';
+import { AMOUNT_HINT, parseAmountInput } from '../../ui/money';
+
+const WHOLE_NUMBER = /^\d+$/;
 import { Button } from '../../ui';
 
 export const PART_CATEGORIES: ProductCategory[] = [
@@ -50,16 +53,19 @@ export function PartForm({
       setError('Please type the part name');
       return;
     }
-    const sPrice = roundMoney(parseCediInput(price));
-    if (sPrice <= 0) {
-      setError('Please enter a selling price');
+    // Strict: "1,250" or "12,50" must not be read as a different price.
+    const sPrice = parseAmountInput(price);
+    if (sPrice === null) {
+      setError(AMOUNT_HINT);
       return;
     }
-    const stockQty = parseInt(stock, 10);
-    if (isNaN(stockQty) || stockQty < 0) {
-      setError('Please enter stock quantity');
+    // Whole parts only: "2.5" or "10 pcs" is refused, not cut down to 2 or 10.
+    const stockText = stock.trim();
+    if (!WHOLE_NUMBER.test(stockText)) {
+      setError('Enter the stock as a whole number, like 10');
       return;
     }
+    const stockQty = Number(stockText);
 
     setSaving(true);
     try {

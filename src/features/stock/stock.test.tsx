@@ -130,7 +130,40 @@ describe('StockScreen', () => {
     await userEvent.clear(input);
     await userEvent.type(input, '0{Enter}');
     expect(quickUpdatePrice).not.toHaveBeenCalled();
-    expect(await screen.findByText('Enter a price above 0')).toBeInTheDocument();
+    expect(await screen.findByText('Enter an amount like 50 or 12.50')).toBeInTheDocument();
+  });
+
+  it('inline price rejects "12,50"', async () => {
+    render(<StockScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit price of Brake pads (front)' }));
+    const input = screen.getByRole('textbox', { name: 'Price of Brake pads (front)' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '12,50{Enter}');
+    expect(quickUpdatePrice).not.toHaveBeenCalled();
+    expect(await screen.findByText('Enter an amount like 50 or 12.50')).toBeInTheDocument();
+  });
+
+  it('part form rejects a non-numeric price', async () => {
+    render(<StockScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add part' }));
+    await userEvent.type(screen.getByLabelText('Part name'), 'Wiper blade');
+    await userEvent.type(screen.getByLabelText('Selling price (GH₵)'), '1,250');
+    await userEvent.click(screen.getByRole('button', { name: 'Save part' }));
+    expect(addProduct).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount like 50 or 12.50');
+  });
+
+  it('part form rejects a fractional stock quantity', async () => {
+    render(<StockScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add part' }));
+    await userEvent.type(screen.getByLabelText('Part name'), 'Wiper blade');
+    await userEvent.type(screen.getByLabelText('Selling price (GH₵)'), '100');
+    const stock = screen.getByLabelText('In stock');
+    await userEvent.clear(stock);
+    await userEvent.type(stock, '2.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save part' }));
+    expect(addProduct).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the stock as a whole number, like 10');
   });
 
   it('adds a part with the same data shape as before', async () => {

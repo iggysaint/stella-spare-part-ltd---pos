@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import type { Product, ProductCategory } from '../../types';
 import { productService } from '../../services/productService';
-import { parseCediInput, roundMoney } from '../../utils/currency';
+import { AMOUNT_HINT, parseAmountInput } from '../../ui/money';
 import { Button, Chip, EmptyState, MoneyText, SearchField, Sheet } from '../../ui';
 import { matchesVan, VAN_FILTERS, vanLabel, type VanFilter } from '../sell/vehicles';
 import { PartForm, PART_CATEGORIES } from './PartForm';
@@ -40,9 +40,10 @@ function StockRow({
 
   const commit = async () => {
     if (cancelled.current) return;
-    const next = roundMoney(parseCediInput(value));
-    if (next <= 0) {
-      setPriceError('Enter a price above 0');
+    // Strict: "12,50" must not become 1250.
+    const next = parseAmountInput(value);
+    if (next === null) {
+      setPriceError(AMOUNT_HINT);
       return;
     }
     if (next === product.selling_price) {
