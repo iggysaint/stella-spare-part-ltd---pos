@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import type { Customer } from '../../types';
 import { customerService } from '../../services/customerService';
 import { Button } from '../../ui';
-import { saveErrorMessage } from '../../ui/errors';
+import { isConnectionError, saveErrorMessage, UNCONFIRMED_CUSTOMER_MESSAGE } from '../../ui/errors';
 
 export const fieldClass =
   'min-h-[48px] w-full rounded-[14px] border border-line bg-surface px-3.5 text-[16px] text-ink placeholder:text-ink-soft';
@@ -11,15 +11,21 @@ export const labelClass = 'mb-1 block text-[15px] font-medium text-ink-soft';
 
 const CONNECTION = 'Not saved. Check the internet connection and try again.';
 
-/** New customer (no `customer`) or edit details (with `customer`). */
+/**
+ * New customer (no `customer`) or edit details (with `customer`).
+ * If adding a new customer fails on the connection, they may already be saved:
+ * the form says so and calls `onUnconfirmed(name)` so the list can be searched.
+ */
 export function CustomerForm({
   customer,
   onSaved,
   onCancel,
+  onUnconfirmed,
 }: {
   customer?: Customer;
   onSaved(saved: Customer): void;
   onCancel(): void;
+  onUnconfirmed?(name: string): void;
 }) {
   const [name, setName] = useState(customer?.name ?? '');
   const [phone, setPhone] = useState(customer && customer.phone !== 'No Phone' ? customer.phone : '');
@@ -45,7 +51,12 @@ export function CustomerForm({
         : await customerService.addCustomer(data);
       onSaved(saved);
     } catch (err) {
-      setError(saveErrorMessage(err, 'Not saved. ', CONNECTION));
+      if (!customer && isConnectionError(err)) {
+        setError(UNCONFIRMED_CUSTOMER_MESSAGE);
+        onUnconfirmed?.(data.name);
+      } else {
+        setError(saveErrorMessage(err, 'Not saved. ', CONNECTION));
+      }
     } finally {
       inFlight.current = false;
       setSaving(false);

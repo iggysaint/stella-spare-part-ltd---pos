@@ -6,6 +6,7 @@ import { Button, SearchField } from '../../ui';
 import { CheckoutSheet } from './CheckoutSheet';
 import { toCartItems, type SaleLine } from './saleState';
 import { useCheckout } from './useCheckout';
+import { isConnectionError, saveErrorMessage, UNCONFIRMED_CUSTOMER_MESSAGE } from '../../ui/errors';
 
 const MONEY_INPUT = /^\d*(\.\d{0,2})?$/;
 const field =
@@ -17,14 +18,19 @@ export function CreditStep({
   onSaved,
   onBack,
   lines,
+  onUnconfirmed,
+  onCheckToday,
 }: {
   total: number;
   onSaved(sale: Sale): void;
   onBack(): void;
   lines: SaleLine[];
+  /** The save failed on the connection and may have gone through. */
+  onUnconfirmed?(): void;
+  onCheckToday?(): void;
 }) {
   const roundedTotal = roundMoney(total);
-  const { saving, error, save } = useCheckout();
+  const { saving, error, unconfirmed, save } = useCheckout(onUnconfirmed);
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -38,6 +44,9 @@ export function CreditStep({
   const [newPhone, setNewPhone] = useState('');
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  // Shown over the customer list after a dropped connection while adding one.
+  const [addNotice, setAddNotice] = useState<string | null>(null);
+  const [customersKey, setCustomersKey] = useState(0);
 
   const paidId = useId();
   const noteId = useId();
@@ -46,6 +55,7 @@ export function CreditStep({
 
   useEffect(() => {
     let cancelled = false;
+    setLoadError(false);
     customerService
       .getCustomers()
       .then((c) => {
@@ -57,7 +67,7 @@ export function CreditStep({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [customersKey]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -81,6 +91,7 @@ export function CreditStep({
     }
     setAddBusy(true);
     setAddError(null);
+    setAddNotice(null);
     try {
       const created = await customerService.addCustomer({
         name,
@@ -92,8 +103,17 @@ export function CreditStep({
       setAdding(false);
       setNewName('');
       setNewPhone('');
-    } catch {
-      setAddError("The customer wasn't saved. Check the internet connection and try again.");
+    } catch (err) {
+      if (isConnectionError(err)) {
+        // The customer may already be saved: show the fresh list searched by
+        // their name instead of inviting a second add.
+        setAddNotice(UNCONFIRMED_CUSTOMER_MESSAGE);
+        setAdding(false);
+        setSearch(name);
+        setCustomersKey((k) => k + 1);
+      } else {
+        setAddError(saveErrorMessage(err, "The customer wasn't saved. ", UNCONFIRMED_CUSTOMER_MESSAGE));
+      }
     } finally {
       setAddBusy(false);
     }
@@ -120,6 +140,8 @@ export function CreditStep({
       canSave={!!customerId && lines.length > 0}
       saving={saving}
       error={error}
+      unconfirmed={unconfirmed}
+      onCheckToday={onCheckToday}
       onBack={onBack}
       onSave={onSave}
     >
@@ -170,6 +192,11 @@ export function CreditStep({
           </div>
         ) : (
           <>
+            {addNotice && (
+              <p role="alert" className="text-[15px] font-medium text-low">
+                {addNotice}
+              </p>
+            )}
             <SearchField value={search} onChange={setSearch} placeholder="Find a customer by name or phone" />
             {loadError ? (
               <p className="text-[15px] text-low">Customers could not load. Check the connection and try again.</p>
@@ -196,7 +223,14 @@ export function CreditStep({
                 )}
               </ul>
             )}
-            <Button variant="quiet" disabled={saving} onClick={() => setAdding(true)}>
+            <Button
+              variant="quiet"
+              disabled={saving}
+              onClick={() => {
+                setAddNotice(null);
+                setAdding(true);
+              }}
+            >
               Add new customer
             </Button>
           </>

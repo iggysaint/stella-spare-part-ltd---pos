@@ -9,7 +9,8 @@ import { ConfirmAmountModal } from '../../components/common/ConfirmAmountModal';
 import { Button, Chip, MoneyText, Sheet } from '../../ui';
 import { isConnectionError, saveErrorMessage, UNCONFIRMED_SAVE_MESSAGE } from '../../ui/errors';
 import { CustomerForm, fieldClass, labelClass } from './CustomerForm';
-import { AMOUNT_HINT, parseAmountInput, totalCredit, totalPaid } from './totals';
+import { AMOUNT_HINT, parseAmountInput } from '../../ui/money';
+import { totalCredit, totalPaid } from './totals';
 
 type Mode = 'none' | 'payment' | 'credit' | 'edit';
 type HistoryFilter = 'all' | 'CREDIT_SALE' | 'PAYMENT';

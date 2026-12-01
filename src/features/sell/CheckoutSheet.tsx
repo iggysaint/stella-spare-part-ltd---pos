@@ -13,6 +13,8 @@ export function CheckoutSheet({
   canSave,
   saving,
   error,
+  unconfirmed = false,
+  onCheckToday,
   onBack,
   onSave,
   children,
@@ -23,11 +25,16 @@ export function CheckoutSheet({
   canSave: boolean;
   saving: boolean;
   error: string | null;
+  /** The last save failed on the connection and may have gone through. */
+  unconfirmed?: boolean;
+  onCheckToday?(): void;
   onBack(): void;
   onSave(): Promise<void>;
   children: ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
+  // The total the user was asked to confirm; a different total means they never confirmed it.
+  const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
 
   const close = () => {
     if (saving) return;
@@ -37,6 +44,11 @@ export function CheckoutSheet({
 
   const confirm = async () => {
     if (saving) return;
+    // The sale may have changed under the open confirmation: only save what was confirmed.
+    if (!canSave || confirmedTotal !== total) {
+      setConfirming(false);
+      return;
+    }
     await onSave();
     setConfirming(false);
   };
@@ -53,9 +65,14 @@ export function CheckoutSheet({
       <div className="mt-4 space-y-4">{children}</div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-[14px] border border-low px-4 py-3 text-[15px] font-medium text-low">
-          {error}
-        </p>
+        <div role="alert" className="mt-4 rounded-[14px] border border-low px-4 py-3 text-[15px] font-medium text-low">
+          <p>{error}</p>
+          {unconfirmed && onCheckToday && (
+            <Button variant="secondary" onClick={onCheckToday} disabled={saving} className="mt-3 w-full">
+              Check Today
+            </Button>
+          )}
+        </div>
       )}
 
       <div className="mt-5 grid grid-cols-[auto_1fr] gap-2">
@@ -67,7 +84,10 @@ export function CheckoutSheet({
           disabled={!canSave || confirming}
           busy={saving}
           onClick={() => {
-            if (canSave && !saving) setConfirming(true);
+            if (canSave && !saving) {
+              setConfirmedTotal(total);
+              setConfirming(true);
+            }
           }}
           className="text-[17px] font-extrabold"
         >

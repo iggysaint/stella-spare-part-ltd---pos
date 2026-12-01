@@ -8,6 +8,8 @@
   --color-surface: #FFFFFF;
   --color-sky: #DCEAF8;
   --color-sky-deep: #B9D4F0;
+  /* Tile in the sale: lighter than sky. Ink 14.3:1, ink-soft 5.1:1, low 4.6:1. */
+  --color-sky-soft: #F3F8FD;
   --color-ink: #15263C;
   --color-ink-soft: #5A6B80;
   --color-line: #E1E8F0;
@@ -32,6 +34,8 @@
   --color-surface: #16243A;
   --color-sky: #1F3A5C;
   --color-sky-deep: #2C4E78;
+  /* Ink 12.1:1, ink-soft 6.7:1, low 6.6:1. */
+  --color-sky-soft: #1A2D47;
   --color-ink: #E8F0F8;
   --color-ink-soft: #A6B6C8;
   --color-line: #26384F;
@@ -58,6 +62,7 @@
   --color-surface: var(--color-surface);
   --color-sky: var(--color-sky);
   --color-sky-deep: var(--color-sky-deep);
+  --color-sky-soft: var(--color-sky-soft);
   --color-ink: var(--color-ink);
   --color-ink-soft: var(--color-ink-soft);
   --color-line: var(--color-line);

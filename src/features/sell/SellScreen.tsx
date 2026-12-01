@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Product, ProductCategory, Sale } from '../../types';
 import { productService } from '../../services/productService';
 import { Button, Chip, EmptyState, MoneyText, SearchField, Sheet } from '../../ui';
@@ -23,7 +23,17 @@ const CATEGORIES: (ProductCategory | 'All Parts')[] = [
   'Body/Van',
 ];
 
-export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void }) {
+export function SellScreen({
+  onViewSale,
+  onOpenToday,
+  active = true,
+}: {
+  onViewSale(saleId: string): void;
+  /** Go to Today, e.g. to check Past sales after a save that couldn't be confirmed. */
+  onOpenToday(): void;
+  /** False while another section is showing; the screen stays mounted so the sale lines survive. */
+  active?: boolean;
+}) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -37,6 +47,13 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
   const [doneSale, setDoneSale] = useState<Sale | null>(null);
   // Bumped after each saved sale so stock levels reload from the server.
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Coming back to Sell reloads parts so stock changed elsewhere shows up.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) setReloadKey((k) => k + 1);
+    wasActive.current = active;
+  }, [active]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 250);
@@ -84,6 +101,13 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
     setStep(null);
     setDoneSale(sale);
     setReloadKey((k) => k + 1);
+  };
+  // A save that failed on the connection may have gone through: reload stock,
+  // keep the sale lines so a genuine retry is possible after checking Today.
+  const onUnconfirmed = () => setReloadKey((k) => k + 1);
+  const onCheckToday = () => {
+    setStep(null);
+    onOpenToday();
   };
   const onNewSale = () => setDoneSale(null);
   const onSetQuantity = (productId: string, quantity: number) =>
@@ -186,10 +210,24 @@ export function SellScreen({ onViewSale }: { onViewSale(saleId: string): void })
       </Sheet>
 
       {step === 'cash' && (
-        <CashStep total={total} lines={lines} onSaved={onSaved} onBack={() => setStep(null)} />
+        <CashStep
+          total={total}
+          lines={lines}
+          onSaved={onSaved}
+          onBack={() => setStep(null)}
+          onUnconfirmed={onUnconfirmed}
+          onCheckToday={onCheckToday}
+        />
       )}
       {step === 'credit' && (
-        <CreditStep total={total} lines={lines} onSaved={onSaved} onBack={() => setStep(null)} />
+        <CreditStep
+          total={total}
+          lines={lines}
+          onSaved={onSaved}
+          onBack={() => setStep(null)}
+          onUnconfirmed={onUnconfirmed}
+          onCheckToday={onCheckToday}
+        />
       )}
 
       <Sheet open={doneSale !== null} onClose={onNewSale} title="Sale saved">

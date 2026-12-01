@@ -5,6 +5,7 @@ import { roundMoney } from '../../utils/currency';
 import { Button, EmptyState, MoneyText, SearchField, Sheet } from '../../ui';
 import { CustomerDetail } from './CustomerDetail';
 import { CustomerForm } from './CustomerForm';
+import { UNCONFIRMED_CUSTOMER_MESSAGE } from '../../ui/errors';
 import { totalOwed } from './totals';
 
 function CustomerRow({ customer, onOpen }: { customer: Customer; onOpen(id: string): void }) {
@@ -39,6 +40,8 @@ export function CustomersScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  // Set when adding a customer failed on the connection and may have gone through.
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 250);
@@ -83,6 +86,10 @@ export function CustomersScreen() {
 
   const visible = debounced ? found : all;
   const reload = () => setReloadKey((k) => k + 1);
+  const openForm = () => {
+    setNotice(null);
+    setFormOpen(true);
+  };
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-28 pt-4 md:px-5 md:pb-6">
@@ -96,8 +103,13 @@ export function CustomersScreen() {
             </>
           )}
         </h1>
-        <Button onClick={() => setFormOpen(true)}>New customer</Button>
+        <Button onClick={openForm}>New customer</Button>
       </div>
+      {notice && (
+        <p role="alert" className="mb-3 rounded-[14px] border border-low px-3 py-2 text-[15px] font-medium text-low">
+          {notice}
+        </p>
+      )}
       <SearchField value={query} onChange={setQuery} placeholder="Find a customer by name or phone" />
 
       <div className="mt-3">
@@ -108,7 +120,7 @@ export function CustomersScreen() {
         ) : visible.length === 0 ? (
           <EmptyState
             title={debounced ? 'No customer found' : 'No customers yet'}
-            action={debounced ? undefined : <Button onClick={() => setFormOpen(true)}>New customer</Button>}
+            action={debounced ? undefined : <Button onClick={openForm}>New customer</Button>}
           />
         ) : (
           <ul aria-label="Customers">
@@ -127,6 +139,13 @@ export function CustomersScreen() {
             setOpenId(created.id);
           }}
           onCancel={() => setFormOpen(false)}
+          onUnconfirmed={(name) => {
+            // Show the fresh list searched by their name instead of inviting a second add.
+            setFormOpen(false);
+            setNotice(UNCONFIRMED_CUSTOMER_MESSAGE);
+            setQuery(name);
+            reload();
+          }}
         />
       </Sheet>
 

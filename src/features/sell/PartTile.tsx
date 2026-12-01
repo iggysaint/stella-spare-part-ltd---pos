@@ -13,7 +13,7 @@ export function PartTile({ product, count, onAdd }: { product: Product; count: n
         if (!out) onAdd();
       }}
       className={`relative flex min-h-[108px] min-w-0 flex-col rounded-[16px] border-[1.5px] p-3.5 text-left ${
-        count > 0 ? 'border-sky-deep bg-[#F3F8FD]' : 'border-line bg-surface'
+        count > 0 ? 'border-sky-deep bg-sky-soft' : 'border-line bg-surface'
       } ${out ? 'cursor-not-allowed opacity-50' : 'hover:bg-sky'}`}
     >
       {count > 0 && (
@@ -28,9 +28,9 @@ export function PartTile({ product, count, onAdd }: { product: Product; count: n
           <MoneyText amount={product.selling_price} size="md" />
         </span>
         {out ? (
-          <span className="text-[13px] font-bold text-low">Out of stock</span>
+          <span className="text-[15px] font-bold text-low">Out of stock</span>
         ) : (
-          <span className={`text-[13px] ${low ? 'font-bold text-low' : 'text-ink-soft'}`}>
+          <span className={`text-[15px] ${low ? 'font-bold text-low' : 'text-ink-soft'}`}>
             {product.stock_quantity} left
           </span>
         )}

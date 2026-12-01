@@ -30,7 +30,8 @@ vi.mock('../../services/paymentService', () => ({
 
 import { CustomersScreen } from './CustomersScreen';
 import { CustomerDetail } from './CustomerDetail';
-import { totalOwed, parseAmountInput } from './totals';
+import { totalOwed } from './totals';
+import { parseAmountInput } from '../../ui/money';
 import { UNCONFIRMED_SAVE_MESSAGE as UNCONFIRMED } from '../../ui/errors';
 
 function makeCustomer(overrides: Partial<Customer> = {}): Customer {
@@ -167,6 +168,40 @@ describe('CustomersScreen', () => {
     expect(addCustomer).toHaveBeenCalledTimes(1);
     expect(addCustomer).toHaveBeenCalledWith({ name: 'Yaw Darko', phone: '0244000000', notes: '' });
     expect(await screen.findByRole('dialog', { name: 'Yaw Darko' })).toBeInTheDocument();
+  });
+
+  it('new customer on a dropped connection asks to search before adding again', async () => {
+    const user = userEvent.setup();
+    addCustomer.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<CustomersScreen />);
+    await screen.findByText('Kwabena Boateng');
+    await user.click(screen.getByRole('button', { name: 'New customer' }));
+    const form = screen.getByRole('dialog', { name: 'New customer' });
+    await user.type(within(form).getByLabelText('Name'), 'Yaw Darko');
+    const callsBefore = getCustomers.mock.calls.length;
+    getCustomers.mockResolvedValue([makeCustomer({ id: 'c9', name: 'Yaw Darko', outstanding_balance: 0 })]);
+    await user.click(within(form).getByRole('button', { name: 'Save customer' }));
+    expect(
+      await screen.findByText("We couldn't confirm this customer was saved. Search for them before adding again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'New customer' })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Find a customer by name or phone')).toHaveValue('Yaw Darko');
+    await waitFor(() => expect(getCustomers.mock.calls.length).toBeGreaterThan(callsBefore));
+    expect(await screen.findByText('Yaw Darko')).toBeInTheDocument();
+    expect(addCustomer).toHaveBeenCalledTimes(1);
+  });
+
+  it('new customer refused by the server says Not saved and keeps the form', async () => {
+    const user = userEvent.setup();
+    addCustomer.mockRejectedValue(new Error('Phone already used'));
+    render(<CustomersScreen />);
+    await screen.findByText('Kwabena Boateng');
+    await user.click(screen.getByRole('button', { name: 'New customer' }));
+    const form = screen.getByRole('dialog', { name: 'New customer' });
+    await user.type(within(form).getByLabelText('Name'), 'Yaw Darko');
+    await user.click(within(form).getByRole('button', { name: 'Save customer' }));
+    expect(await within(form).findByText('Not saved. Phone already used')).toBeInTheDocument();
   });
 
   it('refreshes balances after closing a customer', async () => {

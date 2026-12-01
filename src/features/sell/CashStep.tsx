@@ -13,15 +13,20 @@ export function CashStep({
   onSaved,
   onBack,
   lines,
+  onUnconfirmed,
+  onCheckToday,
 }: {
   total: number;
   onSaved(sale: Sale): void;
   onBack(): void;
   lines: SaleLine[];
+  /** The save failed on the connection and may have gone through. */
+  onUnconfirmed?(): void;
+  onCheckToday?(): void;
 }) {
   const roundedTotal = roundMoney(total);
   const [received, setReceived] = useState(roundedTotal.toFixed(2));
-  const { saving, error, save } = useCheckout();
+  const { saving, error, unconfirmed, save } = useCheckout(onUnconfirmed);
   const inputId = useId();
   const shortId = useId();
 
@@ -47,6 +52,8 @@ export function CashStep({
       canSave={!short && lines.length > 0}
       saving={saving}
       error={error}
+      unconfirmed={unconfirmed}
+      onCheckToday={onCheckToday}
       onBack={onBack}
       onSave={onSave}
     >

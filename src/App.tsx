@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { UserSession, Sale } from './types';
 import { authService } from './services/authService';
 import { receiptService } from './services/receiptService';
@@ -91,14 +92,17 @@ export default function App() {
       <StatusStrip />
 
       <main className="flex-1 w-full">
-        {section === 'sell' && (
+        {/* Sell stays mounted while hidden so an unsaved sale survives a trip to Today. */}
+        <div hidden={section !== 'sell'}>
           <SellScreen
+            active={section === 'sell'}
             onViewSale={(saleId) => {
               setSelectedSaleId(saleId);
               setSection('today');
             }}
+            onOpenToday={() => goTo('today')}
           />
-        )}
+        </div>
 
         {section === 'stock' && <StockScreen />}
 
@@ -111,12 +115,15 @@ export default function App() {
 
       <PhoneNav section={section} onNavigate={goTo} />
 
-      {/* Hidden Thermal Receipt Print Element for Browser Print */}
-      {formattedPrintReceipt && (
-        <div className="print-only hidden">
-          <ThermalReceipt receipt={formattedPrintReceipt} />
-        </div>
-      )}
+      {/* Hidden thermal receipt for browser print. Portaled to <body>, outside #root,
+          because the print CSS hides everything in #root except .print-container. */}
+      {formattedPrintReceipt &&
+        createPortal(
+          <div className="print-container print-only hidden">
+            <ThermalReceipt receipt={formattedPrintReceipt} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

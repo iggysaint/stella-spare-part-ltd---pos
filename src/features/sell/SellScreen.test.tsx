@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Product } from '../../types';
 
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('SellScreen', () => {
   it('tapping a tile adds it to the slip', async () => {
-    render(<SellScreen onViewSale={vi.fn()} />);
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');
     await userEvent.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
     const slip = screen.getByRole('complementary', { name: 'Sale slip' });
@@ -47,7 +47,7 @@ describe('SellScreen', () => {
   });
 
   it('Sprinter chip hides HiAce-only parts', async () => {
-    render(<SellScreen onViewSale={vi.fn()} />);
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');
     expect(within(tiles).getByText('Oil filter')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sprinter' }));
@@ -57,10 +57,32 @@ describe('SellScreen', () => {
 
   it('out-of-stock tile cannot be added', async () => {
     getProducts.mockResolvedValue([makeProduct({ stock_quantity: 0 })]);
-    render(<SellScreen onViewSale={vi.fn()} />);
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');
     await userEvent.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
     expect(within(tiles).getByText('Out of stock')).toBeInTheDocument();
     expect(screen.getByText('Tap a part to add it')).toBeInTheDocument();
+  });
+
+  it('a tile in the sale uses the sky-soft token, not a fixed colour, and 15px stock text', async () => {
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
+    const tiles = await screen.findByTestId('part-tiles');
+    const tile = within(tiles).getByRole('button', { name: /Brake pads/ });
+    await userEvent.click(tile);
+    expect(tile.className).toContain('bg-sky-soft');
+    expect(tile.className).not.toMatch(/\[#/);
+    expect(within(tile).getByText('10 left').className).toContain('text-[15px]');
+  });
+
+  it('keeps the sale while hidden and reloads parts when shown again', async () => {
+    const { rerender } = render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await userEvent.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active={false} />);
+    const callsBefore = getProducts.mock.calls.length;
+    rerender(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} active />);
+    await waitFor(() => expect(getProducts.mock.calls.length).toBe(callsBefore + 1));
+    const slip = screen.getByRole('complementary', { name: 'Sale slip' });
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
   });
 });

@@ -72,7 +72,7 @@ const customer: Customer = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
-const SAVE_ERROR = "The sale wasn't saved. Check the internet connection and try again.";
+const SAVE_ERROR = "We couldn't confirm this sale was saved. Check Past sales in Today before trying again.";
 
 beforeEach(() => {
   getProducts.mockReset().mockResolvedValue([makeProduct()]);
@@ -87,13 +87,14 @@ const lines: SaleLine[] = [{ product: makeProduct(), quantity: 1 }];
 async function addPartAndOpen(step: 'Paid cash' | 'On credit') {
   const user = userEvent.setup();
   const onViewSale = vi.fn();
-  render(<SellScreen onViewSale={onViewSale} />);
+  const onOpenToday = vi.fn();
+  render(<SellScreen onViewSale={onViewSale} onOpenToday={onOpenToday} />);
   const tiles = await screen.findByTestId('part-tiles');
   await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
   const slip = screen.getByRole('complementary', { name: 'Sale slip' });
   await user.click(within(slip).getByRole('button', { name: step }));
   const dialog = await screen.findByRole('dialog', { name: step });
-  return { user, onViewSale, slip, dialog };
+  return { user, onViewSale, onOpenToday, slip, dialog };
 }
 
 describe('checkout', () => {
@@ -236,6 +237,37 @@ describe('checkout', () => {
     expect(within(dialog).getByRole('button', { name: 'Save sale' })).toBeEnabled();
   });
 
+  it('credit step inline add asks to search when the connection drops', async () => {
+    addCustomer.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user, dialog } = await addPartAndOpen('On credit');
+    await within(dialog).findByRole('button', { name: /Kofi Mensah/ });
+    const callsBefore = getCustomers.mock.calls.length;
+    getCustomers.mockResolvedValue([customer, { ...customer, id: 'c2', name: 'Ama Owusu', phone: '0200000000' }]);
+    await user.click(within(dialog).getByRole('button', { name: 'Add new customer' }));
+    await user.type(within(dialog).getByLabelText('Name'), 'Ama Owusu');
+    await user.click(within(dialog).getByRole('button', { name: 'Save customer' }));
+    expect(
+      await within(dialog).findByText(
+        "We couldn't confirm this customer was saved. Search for them before adding again.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/wasn't saved|Not saved/)).not.toBeInTheDocument();
+    await waitFor(() => expect(getCustomers.mock.calls.length).toBe(callsBefore + 1));
+    // The list is searched for the name so the owner can see if it went through.
+    expect(await within(dialog).findByRole('button', { name: /Ama Owusu/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Kofi Mensah/ })).not.toBeInTheDocument();
+  });
+
+  it('credit step inline add keeps the form on a refused save', async () => {
+    addCustomer.mockRejectedValue(new Error('Phone already used'));
+    const { user, dialog } = await addPartAndOpen('On credit');
+    await user.click(within(dialog).getByRole('button', { name: 'Add new customer' }));
+    await user.type(within(dialog).getByLabelText('Name'), 'Ama Owusu');
+    await user.click(within(dialog).getByRole('button', { name: 'Save customer' }));
+    expect(await within(dialog).findByText("The customer wasn't saved. Phone already used")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Ama Owusu');
+  });
+
   it('successful save shows SaleDone and clears the sale', async () => {
     createSale.mockResolvedValue(makeSale({ change_given: 95, amount_received: 500 }));
     const { user, slip, dialog, onViewSale } = await addPartAndOpen('Paid cash');
@@ -267,7 +299,7 @@ describe('checkout', () => {
 
   it('closes the phone slip sheet when a step opens', async () => {
     const user = userEvent.setup();
-    render(<SellScreen onViewSale={vi.fn()} />);
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');
     await user.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
     await user.click(screen.getByRole('button', { name: 'Take payment' }));
@@ -278,7 +310,7 @@ describe('checkout', () => {
     expect(screen.getByLabelText('Amount received')).toHaveFocus();
   });
 
-  it('connection error shows internet message', () => {
+  it('connection error says the sale may be saved and to check Today', () => {
     expect(saleErrorMessage(new TypeError('Load failed'))).toBe(SAVE_ERROR);
     expect(saleErrorMessage(new Error('Failed to fetch'))).toBe(SAVE_ERROR);
     expect(saleErrorMessage(new Error('Network request timeout'))).toBe(SAVE_ERROR);
@@ -320,13 +352,53 @@ describe('checkout', () => {
     expect(await within(tiles).findByText('Out of stock')).toBeInTheDocument();
   });
 
-  it('does not reload parts when saving fails', async () => {
+  it('reloads parts when the connection drops while saving', async () => {
     createSale.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user, slip, dialog } = await addPartAndOpen('Paid cash');
+    const callsBefore = getProducts.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    expect(await screen.findByText(SAVE_ERROR)).toBeInTheDocument();
+    await waitFor(() => expect(getProducts.mock.calls.length).toBe(callsBefore + 1));
+    // The sale lines stay so a genuine retry is possible after checking.
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
+  });
+
+  it('does not reload parts when saving is refused', async () => {
+    createSale.mockRejectedValue(new Error('Insufficient stock for Brake pads (front)'));
     const { user, dialog } = await addPartAndOpen('Paid cash');
     const callsBefore = getProducts.mock.calls.length;
     await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
     await user.click(screen.getByRole('button', { name: 'Yes, save' }));
-    await screen.findByText("The sale wasn't saved. Check the internet connection and try again.");
+    await screen.findByText("The sale wasn't saved. Insufficient stock for Brake pads (front)");
     expect(getProducts.mock.calls.length).toBe(callsBefore);
+    expect(within(dialog).queryByRole('button', { name: 'Check Today' })).not.toBeInTheDocument();
+  });
+
+  it('connection failure offers Check Today', async () => {
+    createSale.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user, slip, dialog, onOpenToday } = await addPartAndOpen('Paid cash');
+    await user.click(within(dialog).getByRole('button', { name: 'Save sale' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, save' }));
+    await screen.findByText(SAVE_ERROR);
+    await user.click(within(dialog).getByRole('button', { name: 'Check Today' }));
+    expect(onOpenToday).toHaveBeenCalledTimes(1);
+    expect(createSale).toHaveBeenCalledTimes(1);
+    expect(within(slip).getByText('Brake pads (front)')).toBeInTheDocument();
+  });
+
+  it('confirm does not save when the total changed to invalid', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const { rerender } = render(<CashStep total={405} lines={lines} onSaved={onSaved} onBack={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Save sale' }));
+    expect(screen.getByRole('button', { name: 'Yes, save' })).toBeInTheDocument();
+    // The total grows under the open confirmation, so 405 received is now short.
+    const more: SaleLine[] = [{ product: makeProduct(), quantity: 2 }];
+    rerender(<CashStep total={810} lines={more} onSaved={onSaved} onBack={vi.fn()} />);
+    const yes = screen.queryByRole('button', { name: 'Yes, save' });
+    if (yes) await user.click(yes);
+    expect(createSale).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Yes, save' })).not.toBeInTheDocument();
   });
 });

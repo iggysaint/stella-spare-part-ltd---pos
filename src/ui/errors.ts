@@ -7,6 +7,17 @@ const CONNECTION_PATTERN = /fetch|network|timeout/i;
 export const UNCONFIRMED_SAVE_MESSAGE =
   "We couldn't confirm this was saved. Check the balance and history below before trying again.";
 
+/**
+ * Shown when saving a sale failed on the connection: create_sale may already
+ * have committed, so retrying straight away could record the sale twice.
+ */
+export const UNCONFIRMED_SALE_MESSAGE =
+  "We couldn't confirm this sale was saved. Check Past sales in Today before trying again.";
+
+/** Same idea for a new customer: adding again blindly could make a duplicate. */
+export const UNCONFIRMED_CUSTOMER_MESSAGE =
+  "We couldn't confirm this customer was saved. Search for them before adding again.";
+
 function messageOf(err: unknown): string {
   return err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
     ? err.message.trim()
