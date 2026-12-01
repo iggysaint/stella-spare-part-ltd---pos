@@ -1,0 +1,36 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { Button, Chip, MoneyText, Sheet } from './index';
+
+describe('ui primitives', () => {
+  it('Button busy disables and sets aria-busy', () => {
+    render(<Button busy>Save sale</Button>);
+    const b = screen.getByRole('button', { name: 'Save sale' });
+    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('Chip exposes aria-pressed', () => {
+    render(<Chip selected onClick={() => {}}>Brakes</Chip>);
+    expect(screen.getByRole('button', { name: 'Brakes' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Sheet closes on Escape', async () => {
+    const onClose = vi.fn();
+    render(<Sheet open onClose={onClose} title="Take payment"><button>Inside</button></Sheet>);
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Sheet renders nothing when closed', () => {
+    render(<Sheet open={false} onClose={() => {}} title="x">hi</Sheet>);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('MoneyText formats cedis', () => {
+    render(<MoneyText amount={405} />);
+    expect(screen.getByText('GH₵405.00')).toBeInTheDocument();
+  });
+});
