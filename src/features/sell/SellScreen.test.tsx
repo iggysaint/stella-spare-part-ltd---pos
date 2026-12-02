@@ -64,6 +64,17 @@ describe('SellScreen', () => {
     expect(screen.getByText('Tap a part to add it')).toBeInTheDocument();
   });
 
+  it('tile grid uses two columns on tablet', async () => {
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
+    const tiles = await screen.findByTestId('part-tiles');
+    const classes = tiles.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['md:grid-cols-2', 'xl:grid-cols-3', '2xl:grid-cols-4']));
+    expect(tiles.className).not.toMatch(/min-\[1200px\]/);
+    // Price and stock sit on their own lines so neither wraps beside the other.
+    const tile = within(tiles).getByRole('button', { name: /Brake pads/ });
+    expect(within(tile).getByText('10 left').parentElement?.className).toContain('flex-col');
+  });
+
   it('a tile in the sale uses the sky-soft token, not a fixed colour, and 15px stock text', async () => {
     render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');

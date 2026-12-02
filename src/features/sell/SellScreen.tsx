@@ -177,15 +177,16 @@ export function SellScreen({
     <div className="grid gap-4 px-4 pb-44 pt-4 md:grid-cols-[1fr_320px] md:px-5 md:pb-6">
       <section className="min-w-0">
         <SearchField value={query} onChange={setQuery} placeholder="Find a part, e.g. brake pad" />
-        <div className="my-3.5 flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label="Van">
+        {/* The category select gets its own row until there is room beside the van chips. */}
+        <div className="my-3.5 flex flex-col gap-2 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 gap-2 overflow-x-auto xl:flex-1" role="group" aria-label="Van">
             {VAN_FILTERS.map((f) => (
               <Chip key={f.id} selected={van === f.id} onClick={() => setVan(f.id)}>
                 {f.label}
               </Chip>
             ))}
           </div>
-          <label className="shrink-0">
+          <label className="shrink-0 self-start xl:self-auto">
             <span className="sr-only">Category</span>
             <select
               value={category}
@@ -216,7 +217,7 @@ export function SellScreen({
           <>
             <div
               data-testid="part-tiles"
-              className="hidden grid-cols-3 gap-2.5 md:grid min-[1200px]:grid-cols-4"
+              className="hidden gap-2.5 md:grid md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
             >
               {visible.map((p) => (
                 <PartTile

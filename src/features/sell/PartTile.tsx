@@ -23,7 +23,7 @@ export function PartTile({ product, count, onAdd }: { product: Product; count: n
       )}
       <span className="break-words text-[16px] font-bold leading-tight text-ink">{product.name}</span>
       <span className="mt-0.5 break-words text-[14px] text-ink-soft">{vanLabel(product.compatible_vehicles)}</span>
-      <span className="mt-auto flex items-baseline justify-between gap-2 pt-2.5">
+      <span className="mt-auto flex flex-col gap-0.5 pt-2.5">
         <span className="text-ink">
           <MoneyText amount={product.selling_price} size="md" />
         </span>
