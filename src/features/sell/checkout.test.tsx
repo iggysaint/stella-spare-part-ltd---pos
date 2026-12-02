@@ -103,6 +103,14 @@ async function addPartAndOpen(step: 'Paid cash' | 'On credit') {
 }
 
 describe('checkout', () => {
+  it('credit step customer load error offers Try again and reloads', async () => {
+    getCustomers.mockRejectedValueOnce(new Error('offline'));
+    const { user, dialog } = await addPartAndOpen('On credit');
+    expect(await within(dialog).findByText(/Customers could not load/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByText('Kofi Mensah')).toBeInTheDocument();
+  });
+
   it('cash step defaults amount received to total and shows change 95 for 500 received on 405', async () => {
     const user = userEvent.setup();
     render(<CashStep total={405} lines={lines} onSaved={vi.fn()} onBack={vi.fn()} />);

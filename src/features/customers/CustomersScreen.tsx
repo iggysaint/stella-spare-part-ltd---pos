@@ -35,6 +35,7 @@ export function CustomersScreen() {
   const [found, setFound] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -69,6 +70,7 @@ export function CustomersScreen() {
   }, [reloadKey]);
 
   useEffect(() => {
+    setSearchError(false);
     if (!debounced) return;
     let cancelled = false;
     customerService
@@ -77,7 +79,7 @@ export function CustomersScreen() {
         if (!cancelled) setFound(list);
       })
       .catch(() => {
-        if (!cancelled) setError(true);
+        if (!cancelled) setSearchError(true);
       });
     return () => {
       cancelled = true;
@@ -114,7 +116,23 @@ export function CustomersScreen() {
 
       <div className="mt-3">
         {error ? (
-          <EmptyState title="Customers could not load. Check the connection and try again." />
+          <EmptyState
+            title="Customers could not load. Check the connection and try again."
+            action={
+              <Button variant="secondary" onClick={reload}>
+                Try again
+              </Button>
+            }
+          />
+        ) : debounced && searchError ? (
+          <EmptyState
+            title="The search could not load. Check the connection and try again."
+            action={
+              <Button variant="secondary" onClick={reload}>
+                Try again
+              </Button>
+            }
+          />
         ) : loading && all.length === 0 ? (
           <p className="py-8 text-center text-[16px] text-ink-soft">Loading customers...</p>
         ) : visible.length === 0 ? (

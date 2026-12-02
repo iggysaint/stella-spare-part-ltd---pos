@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { salesService } from '../../services/salesService';
 import { paymentService } from '../../services/paymentService';
 import { reportService, type ReportSummary } from '../../services/reportService';
-import { Chip, EmptyState, MoneyText } from '../../ui';
+import { Button, Chip, EmptyState, MoneyText } from '../../ui';
 import { drawerSummary, MAX_ROWS, type DrawerSummary } from './drawer';
 import { PERIODS, periodRange, type Period } from './period';
 import { PastSales } from './PastSales';
@@ -24,6 +24,8 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
   const [drawerError, setDrawerError] = useState(false);
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [reportError, setReportError] = useState(false);
+  const [drawerKey, setDrawerKey] = useState(0);
+  const [reportKey, setReportKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +51,7 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
     return () => {
       cancelled = true;
     };
-  }, [period]);
+  }, [period, drawerKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +68,7 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
     return () => {
       cancelled = true;
     };
-  }, [period]);
+  }, [period, reportKey]);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-28 pt-4 md:px-5 md:pb-6">
@@ -82,9 +84,14 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
       <section aria-label="Cash in the drawer" className="rounded-[16px] border border-line bg-surface p-4">
         <h2 className="text-[16px] font-bold text-ink-soft">Cash in the drawer</h2>
         {drawerError ? (
-          <p role="alert" className="py-2 text-[16px] text-low">
-            The drawer total could not load. Check the connection and try again.
-          </p>
+          <div role="alert" className="flex flex-col items-start gap-2 py-2">
+            <p className="text-[16px] text-low">
+              The drawer total could not load. Check the connection and try again.
+            </p>
+            <Button variant="secondary" onClick={() => setDrawerKey((k) => k + 1)}>
+              Try again
+            </Button>
+          </div>
         ) : tooMany ? (
           <p role="alert" className="py-2 text-[16px] text-low">
             Too many sales to add up for this period.
@@ -108,7 +115,14 @@ export function TodayScreen({ initialSaleId }: { initialSaleId?: string | null }
 
       <section aria-label="Sales report" className="mt-4">
         {reportError ? (
-          <EmptyState title="The report could not load. Check the connection and try again." />
+          <EmptyState
+            title="The report could not load. Check the connection and try again."
+            action={
+              <Button variant="secondary" onClick={() => setReportKey((k) => k + 1)}>
+                Try again
+              </Button>
+            }
+          />
         ) : !report ? (
           <p className="py-4 text-[16px] text-ink-soft">Loading report...</p>
         ) : report.transactionsCount >= MAX_ROWS ? (

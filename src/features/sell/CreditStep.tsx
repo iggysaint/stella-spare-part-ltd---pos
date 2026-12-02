@@ -227,9 +227,14 @@ export function CreditStep({
             {/* Fixed height in every state so rows never appear under a finger mid-tap. */}
             <div data-testid="customer-results" className="h-56 overflow-y-auto rounded-[14px] border border-line">
               {loadError ? (
-                <p className="px-4 py-3 text-[15px] text-low">
-                  Customers could not load. Check the connection and try again.
-                </p>
+                <div className="flex flex-col items-start gap-2 px-4 py-3">
+                  <p className="text-[15px] text-low">
+                    Customers could not load. Check the connection and try again.
+                  </p>
+                  <Button variant="secondary" onClick={() => setCustomersKey((k) => k + 1)}>
+                    Try again
+                  </Button>
+                </div>
               ) : loading ? (
                 <p role="status" className="px-4 py-3 text-[15px] text-ink-soft">
                   Loading customers…

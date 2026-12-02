@@ -100,6 +100,12 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
     };
   }, [refresh]);
 
+  const retry = (initial: boolean) => {
+    if (initial) setLoadError(false);
+    setHistoryLoading(true);
+    void refresh(initial);
+  };
+
   const balance = roundMoney(customer?.outstanding_balance ?? 0);
   const parsed = parseAmountInput(amount);
   let amountProblem: string | null = null;
@@ -204,9 +210,14 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
   return (
     <Sheet open onClose={close} title={customer?.name ?? 'Customer'}>
       {loadError ? (
-        <p role="alert" className="rounded-[14px] border border-low px-3 py-2 text-[15px] font-medium text-low">
-          This customer could not load. Check the connection and try again.
-        </p>
+        <div role="alert" className="flex flex-col items-start gap-2 rounded-[14px] border border-low px-3 py-2">
+          <p className="text-[15px] font-medium text-low">
+            This customer could not load. Check the connection and try again.
+          </p>
+          <Button variant="secondary" onClick={() => retry(true)}>
+            Try again
+          </Button>
+        </div>
       ) : !customer ? (
         <p className="py-6 text-center text-[16px] text-ink-soft">Loading customer...</p>
       ) : (
@@ -348,7 +359,12 @@ export function CustomerDetail({ customerId, onClose }: { customerId: string; on
               ))}
             </div>
             {historyError ? (
-              <p className="text-[15px] text-low">History could not load. Check the connection and try again.</p>
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-[15px] text-low">History could not load. Check the connection and try again.</p>
+                <Button variant="secondary" onClick={() => retry(false)}>
+                  Try again
+                </Button>
+              </div>
             ) : historyLoading ? (
               <p className="text-[15px] text-ink-soft">Loading history...</p>
             ) : visible.length === 0 ? (

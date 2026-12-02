@@ -55,6 +55,15 @@ beforeEach(() => {
 });
 
 describe('StockScreen', () => {
+  it('stock load error offers Try again and reloads', async () => {
+    getProducts.mockRejectedValueOnce(new Error('offline'));
+    render(<StockScreen />);
+    expect(await screen.findByText(/Parts could not load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Oil filter')).toBeInTheDocument();
+    expect(screen.queryByText(/Parts could not load/)).not.toBeInTheDocument();
+  });
+
   it('shows low stock section when a part is at threshold', async () => {
     render(<StockScreen />);
     expect(await screen.findByText('Low stock (1)')).toBeInTheDocument();

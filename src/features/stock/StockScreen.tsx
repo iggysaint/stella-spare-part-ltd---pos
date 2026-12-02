@@ -310,7 +310,14 @@ export function StockScreen() {
       )}
 
       {error ? (
-        <EmptyState title="Parts could not load. Check the connection and try again." />
+        <EmptyState
+          title="Parts could not load. Check the connection and try again."
+          action={
+            <Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>
+              Try again
+            </Button>
+          }
+        />
       ) : loading && products.length === 0 ? (
         <p className="py-8 text-center text-[16px] text-ink-soft">Loading parts...</p>
       ) : visible.length === 0 ? (

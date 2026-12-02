@@ -125,7 +125,52 @@ describe('totals', () => {
   });
 });
 
+describe('CustomerDetail errors', () => {
+  it('customer load error offers Try again and reloads', async () => {
+    getCustomerById.mockRejectedValueOnce(new Error('offline'));
+    render(<CustomerDetail customerId="c1" onClose={vi.fn()} />);
+    expect(await screen.findByText(/This customer could not load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('dialog', { name: 'Kwabena Boateng' })).toBeInTheDocument();
+  });
+
+  it('history error offers Try again and reloads', async () => {
+    getCustomerTransactions.mockRejectedValueOnce(new Error('offline'));
+    render(<CustomerDetail customerId="c1" onClose={vi.fn()} />);
+    expect(await screen.findByText(/History could not load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Brake pads on credit')).toBeInTheDocument();
+  });
+});
+
 describe('CustomersScreen', () => {
+  it('customers list error offers Try again and reloads', async () => {
+    getCustomers.mockRejectedValueOnce(new Error('offline'));
+    render(<CustomersScreen />);
+    expect(await screen.findByText(/Customers could not load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Ama Mensah')).toBeInTheDocument();
+  });
+
+  it('failed customer search keeps the header and offers Try again', async () => {
+    let failSearch = true;
+    getCustomers.mockImplementation(async (q?: string) => {
+      if (q && failSearch) throw new Error('offline');
+      return [kwabena, makeCustomer({ id: 'c2', name: 'Ama Mensah', outstanding_balance: 50.5 })];
+    });
+    const user = userEvent.setup();
+    render(<CustomersScreen />);
+    await screen.findByText('Ama Mensah');
+    await user.type(screen.getByRole('searchbox'), 'Ama');
+    expect(await screen.findByText(/The search could not load/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Customers owe you');
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    failSearch = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Ama Mensah')).toBeInTheDocument();
+    expect(screen.queryByText(/The search could not load/)).not.toBeInTheDocument();
+  });
+
   it('header shows total owed', async () => {
     render(<CustomersScreen />);
     expect(

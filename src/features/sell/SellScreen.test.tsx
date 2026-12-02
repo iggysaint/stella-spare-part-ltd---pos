@@ -37,6 +37,31 @@ beforeEach(() => {
 });
 
 describe('SellScreen', () => {
+  it('phone sale bar hidden when the sale is empty', async () => {
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
+    await screen.findByTestId('part-tiles');
+    expect(screen.queryByText(/in this sale/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument();
+  });
+
+  it('phone sale bar says 1 part, then 2 parts', async () => {
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
+    const tiles = await screen.findByTestId('part-tiles');
+    await userEvent.click(within(tiles).getByRole('button', { name: /Brake pads/ }));
+    expect(screen.getByText('1 part in this sale')).toBeInTheDocument();
+    await userEvent.click(within(tiles).getByRole('button', { name: /Oil filter/ }));
+    expect(screen.getByText('2 parts in this sale')).toBeInTheDocument();
+  });
+
+  it('sell parts error offers Try again and reloads', async () => {
+    getProducts.mockRejectedValueOnce(new Error('offline'));
+    render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
+    expect(await screen.findByText(/Parts could not load/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('part-tiles')).toHaveTextContent('Brake pads (front)');
+    expect(screen.queryByText(/Parts could not load/)).not.toBeInTheDocument();
+  });
+
   it('tapping a tile adds it to the slip', async () => {
     render(<SellScreen onViewSale={vi.fn()} onOpenToday={vi.fn()} />);
     const tiles = await screen.findByTestId('part-tiles');

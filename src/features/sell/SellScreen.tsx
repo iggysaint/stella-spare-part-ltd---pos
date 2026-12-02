@@ -174,7 +174,7 @@ export function SellScreen({
     dispatch({ type: 'set', productId, quantity });
 
   return (
-    <div className="grid gap-4 px-4 pb-44 pt-4 md:grid-cols-[1fr_320px] md:px-5 md:pb-6">
+    <div className={`grid gap-4 px-4 pt-4 md:grid-cols-[1fr_320px] md:px-5 md:pb-6 ${lines.length > 0 ? 'pb-44' : 'pb-28'}`}>
       <section className="min-w-0">
         <SearchField value={query} onChange={setQuery} placeholder="Find a part, e.g. brake pad" />
         {/* The category select gets its own row until there is room beside the van chips. */}
@@ -208,7 +208,14 @@ export function SellScreen({
           </p>
         )}
         {error ? (
-          <EmptyState title="Parts could not load. Check the connection and try again." />
+          <EmptyState
+            title="Parts could not load. Check the connection and try again."
+            action={
+              <Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </Button>
+            }
+          />
         ) : loading && products.length === 0 ? (
           <p className="py-8 text-center text-[16px] text-ink-soft">Loading parts...</p>
         ) : visible.length === 0 ? (
@@ -249,27 +256,28 @@ export function SellScreen({
         <SaleSlip lines={lines} onSetQuantity={onSetQuantity} onPayCash={onPayCash} onPayCredit={onPayCredit} />
       </aside>
 
-      {/* Phone sale bar, sits above the fixed PhoneNav */}
-      <div className="no-print fixed inset-x-2.5 bottom-[68px] z-20 md:hidden">
-        <div className="flex items-center justify-between gap-3 rounded-[18px] bg-action p-3.5 text-surface">
-          <div className="min-w-0">
-            <p className="text-[14px] font-medium opacity-90">
-              {partCount} {partCount === 1 ? 'part' : 'parts'} in this sale
-            </p>
-            <p className="whitespace-nowrap">
-              <MoneyText amount={total} size="lg" />
-            </p>
+      {/* Phone sale bar, sits above the fixed PhoneNav; only while there is a sale */}
+      {lines.length > 0 && (
+        <div className="no-print fixed inset-x-2.5 bottom-[68px] z-20 md:hidden">
+          <div className="flex items-center justify-between gap-3 rounded-[18px] bg-action p-3.5 text-surface">
+            <div className="min-w-0">
+              <p className="text-[14px] font-medium opacity-90">
+                {partCount} {partCount === 1 ? 'part' : 'parts'} in this sale
+              </p>
+              <p className="whitespace-nowrap">
+                <MoneyText amount={total} size="lg" />
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => setSlipOpen(true)}
+              className="shrink-0 px-4 font-extrabold"
+            >
+              Take payment
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            disabled={lines.length === 0}
-            onClick={() => setSlipOpen(true)}
-            className="shrink-0 px-4 font-extrabold"
-          >
-            Take payment
-          </Button>
         </div>
-      </div>
+      )}
 
       <Sheet open={slipOpen} onClose={() => setSlipOpen(false)} title="Take payment">
         <SaleSlip lines={lines} onSetQuantity={onSetQuantity} onPayCash={onPayCash} onPayCredit={onPayCredit} />

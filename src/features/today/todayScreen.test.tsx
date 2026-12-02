@@ -106,6 +106,24 @@ beforeEach(() => {
 });
 
 describe('TodayScreen', () => {
+  it('drawer error offers Try again and reloads', async () => {
+    getPaymentsBetween.mockRejectedValueOnce(new Error('offline'));
+    render(<TodayScreen />);
+    const drawer = screen.getByRole('region', { name: 'Cash in the drawer' });
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent(/drawer total could not load/i);
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Try again' }));
+    expect(await within(drawer).findByText(formatCedi(555))).toBeInTheDocument();
+  });
+
+  it('report error offers Try again and reloads', async () => {
+    getReport.mockRejectedValueOnce(new Error('offline'));
+    render(<TodayScreen />);
+    const report = screen.getByRole('region', { name: 'Sales report' });
+    expect(await within(report).findByText(/report could not load/i)).toBeInTheDocument();
+    await userEvent.click(within(report).getByRole('button', { name: 'Try again' }));
+    expect(await within(report).findByText('Total sales')).toBeInTheDocument();
+  });
+
   it('shows cash in the drawer without double counting linked payments', async () => {
     render(<TodayScreen />);
     const drawer = await screen.findByRole('region', { name: 'Cash in the drawer' });
