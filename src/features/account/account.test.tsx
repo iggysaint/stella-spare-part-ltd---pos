@@ -27,7 +27,7 @@ vi.mock('../../services/productService', () => ({ productService: { getProducts:
 vi.mock('../../services/customerService', () => ({ customerService: { getCustomers: vi.fn() } }));
 vi.mock('../../services/salesService', () => ({ salesService: { getSales: vi.fn() } }));
 vi.mock('../../services/paymentService', () => ({ paymentService: {} }));
-vi.mock('../../services/receiptService', () => ({ receiptService: { printReceipt: vi.fn() } }));
+vi.mock('../../services/receiptService', () => ({ receiptService: { printReceipt: vi.fn(), setShopSettings: vi.fn() } }));
 vi.mock('../../hooks/usePWAInstall', () => ({
   usePWAInstall: () => ({ isInstallable: false, isInstalled: false, isIOS: false, install: vi.fn() }),
 }));

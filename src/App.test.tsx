@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
@@ -9,8 +9,14 @@ vi.mock('./services/authService', () => ({
     logout: vi.fn(),
   },
 }));
+const setShopSettings = vi.hoisted(() => vi.fn());
+const shopSettings = vi.hoisted(() => ({ shop_name: 'Loaded Shop' }));
 vi.mock('./services/receiptService', () => ({
-  receiptService: { formatReceipt: vi.fn(() => Promise.resolve({ receiptNumber: 'R-1' })) },
+  PRINT_RECEIPT_EVENT: 'stella:print-receipt',
+  receiptService: { setShopSettings },
+}));
+vi.mock('./services/settingsService', () => ({
+  settingsService: { getSettings: () => Promise.resolve(shopSettings) },
 }));
 vi.mock('./features/account/LoginScreen', () => ({ LoginScreen: () => <div>login</div> }));
 vi.mock('./features/sell/SellScreen', () => ({
@@ -54,7 +60,7 @@ describe('App wiring', () => {
     const { container } = render(<App />);
     await screen.findByText('view sale stub');
     act(() => {
-      window.dispatchEvent(new CustomEvent('stella:print-receipt', { detail: { sale: { id: 's1' } } }));
+      window.dispatchEvent(new CustomEvent('stella:print-receipt', { detail: { sale: { id: 's1' }, receipt: { receiptNumber: 'R-1' } } }));
     });
     const receipt = await screen.findByTestId('receipt');
     const printContainer = document.body.querySelector('.print-container');
@@ -64,5 +70,12 @@ describe('App wiring', () => {
     expect(container.contains(printContainer)).toBe(false);
     expect(printContainer).toHaveClass('print-only');
     expect(printContainer).toHaveClass('hidden');
+  });
+
+  it('loads shop settings after login so printing never waits for them', async () => {
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    render(<App />);
+    await screen.findByText('view sale stub');
+    await waitFor(() => expect(setShopSettings).toHaveBeenCalledWith(shopSettings));
   });
 });

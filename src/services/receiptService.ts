@@ -29,10 +29,31 @@ export interface FormattedReceiptData {
   paperSize: '58mm' | '80mm';
 }
 
+export const PRINT_RECEIPT_EVENT = 'stella:print-receipt';
+
+export interface PrintReceiptDetail {
+  sale: Sale;
+  receipt: FormattedReceiptData;
+}
+
 class ReceiptService {
+  // Shop settings loaded ahead of time (App loads them after login) so printing never waits on the network.
+  private shopSettings: ShopSettings | null = null;
+
+  setShopSettings(settings: ShopSettings | null): void {
+    this.shopSettings = settings ? { ...settings } : null;
+  }
+
+  getShopSettings(): ShopSettings {
+    return this.shopSettings ? { ...this.shopSettings } : settingsService.getDefaultSettings();
+  }
+
   async formatReceipt(sale: Sale, settings?: ShopSettings): Promise<FormattedReceiptData> {
     const shop = settings || await settingsService.getSettings();
+    return this.formatReceiptSync(sale, shop);
+  }
 
+  formatReceiptSync(sale: Sale, shop: ShopSettings): FormattedReceiptData {
     const items = (sale.items || []).map((item) => ({
       name: item.product_name,
       qtyAndPrice: `${item.quantity} x ${formatCedi(item.unit_price)}`,
@@ -68,18 +89,20 @@ class ReceiptService {
     return formatted;
   }
 
-  async printReceipt(sale: Sale): Promise<boolean> {
+  /**
+   * Prints synchronously. iPhone (WebKit) only honours window.print() inside the tap itself,
+   * so the receipt is rendered into the print container (ReceiptPrintHost, via flushSync) by
+   * the event below and window.print() runs in the same call stack — no timers, no awaits.
+   */
+  printReceipt(sale: Sale): boolean {
     try {
+      const receipt = this.formatReceiptSync(sale, this.getShopSettings());
       window.dispatchEvent(
-        new CustomEvent('stella:print-receipt', {
-          detail: { sale },
+        new CustomEvent<PrintReceiptDetail>(PRINT_RECEIPT_EVENT, {
+          detail: { sale, receipt },
         })
       );
-
-      // Brief delay to allow print container rendering
-      setTimeout(() => {
-        window.print();
-      }, 100);
+      window.print();
       return true;
     } catch (err) {
       console.error('Print failed:', err);

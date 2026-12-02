@@ -115,7 +115,7 @@ export function PastSales({ period, initialSaleId }: { period: Period; initialSa
   }, [initialSaleId]);
 
   const print = (sale: Sale) => {
-    void receiptService.printReceipt(sale);
+    receiptService.printReceipt(sale);
   };
 
   return (

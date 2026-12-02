@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { Sale } from '../../types';
 import { receiptService } from '../../services/receiptService';
 import { formatCedi } from '../../utils/currency';
@@ -13,16 +12,9 @@ export function SaleDone({
   onNewSale(): void;
   onViewSale(): void;
 }) {
-  const [printing, setPrinting] = useState(false);
-
-  const print = async () => {
-    if (printing) return;
-    setPrinting(true);
-    try {
-      await receiptService.printReceipt(sale);
-    } finally {
-      setPrinting(false);
-    }
+  // Synchronous on purpose: iPhone only opens the print sheet when window.print() runs inside the tap.
+  const print = () => {
+    receiptService.printReceipt(sale);
   };
 
   const tnum = { fontFeatureSettings: '"tnum"' };
@@ -52,7 +44,7 @@ export function SaleDone({
       )}
 
       <div className="grid gap-2">
-        <Button variant="secondary" full busy={printing} onClick={print}>
+        <Button variant="secondary" full onClick={print}>
           Print receipt
         </Button>
         <div className="grid grid-cols-2 gap-2">

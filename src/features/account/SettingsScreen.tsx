@@ -52,7 +52,8 @@ export function SettingsScreen({ onLogout, user }: { onLogout(): void; user: Use
     setSaving(true);
     setStatus(null);
     try {
-      await settingsService.saveSettings(settings);
+      const saved = await settingsService.saveSettings(settings);
+      receiptService.setShopSettings(saved);
       setStatus({ ok: true, text: 'Saved' });
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
@@ -63,7 +64,7 @@ export function SettingsScreen({ onLogout, user }: { onLogout(): void; user: Use
     }
   };
 
-  const handleTestPrint = async () => {
+  const handleTestPrint = () => {
     const testSale = {
       id: 'test_print',
       receipt_number: 'REC-TEST-PRINT',
@@ -99,7 +100,7 @@ export function SettingsScreen({ onLogout, user }: { onLogout(): void; user: Use
       ],
     };
 
-    await receiptService.printReceipt(testSale);
+    receiptService.printReceipt(testSale);
   };
 
   const handleExportData = async () => {
