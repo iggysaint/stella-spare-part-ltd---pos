@@ -227,6 +227,42 @@ describe('checkout', () => {
     expect(createSale.mock.calls[0][0].amountPaidNow).toBe(405);
   });
 
+  it('shows loading text instead of no customers while loading', async () => {
+    let resolve: (c: Customer[]) => void = () => {};
+    getCustomers.mockReturnValue(new Promise<Customer[]>((r) => (resolve = r)));
+    const { dialog } = await addPartAndOpen('On credit');
+    expect(within(dialog).getByText('Loading customers…')).toBeInTheDocument();
+    expect(within(dialog).queryByText('No customers found')).not.toBeInTheDocument();
+    resolve([]);
+    expect(await within(dialog).findByText('No customers found')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Loading customers…')).not.toBeInTheDocument();
+  });
+
+  it('results area keeps the same height while loading and loaded', async () => {
+    let resolve: (c: Customer[]) => void = () => {};
+    getCustomers.mockReturnValue(new Promise<Customer[]>((r) => (resolve = r)));
+    const { dialog } = await addPartAndOpen('On credit');
+    const loadingBox = within(dialog).getByTestId('customer-results');
+    const loadingClass = loadingBox.className;
+    expect(loadingClass).toMatch(/(^|\s)h-56(\s|$)/);
+    resolve([customer]);
+    await within(dialog).findByRole('button', { name: /Kofi Mensah/ });
+    expect(within(dialog).getByTestId('customer-results').className).toBe(loadingClass);
+  });
+
+  it('selected customer shows name and phone', async () => {
+    getCustomers.mockResolvedValue([customer, { ...customer, id: 'c2', phone: '0209999999' }]);
+    const { user, dialog } = await addPartAndOpen('On credit');
+    const selection = within(dialog).getByTestId('selected-customer');
+    expect(selection).toHaveTextContent('Choose a customer first');
+    const rows = await within(dialog).findAllByRole('button', { name: /Kofi Mensah/ });
+    await user.click(rows[1]);
+    expect(selection).toHaveTextContent('Selected: Kofi Mensah · 0209999999');
+    await user.click(within(selection).getByRole('button', { name: 'Change' }));
+    expect(selection).toHaveTextContent('Choose a customer first');
+    expect(within(dialog).getByRole('button', { name: 'Save sale' })).toBeDisabled();
+  });
+
   it('credit step adds a new customer inline and selects them', async () => {
     addCustomer.mockResolvedValue({ ...customer, id: 'c2', name: 'Ama Owusu', phone: '0200000000' });
     const { user, dialog } = await addPartAndOpen('On credit');

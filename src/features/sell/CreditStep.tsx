@@ -34,6 +34,7 @@ export function CreditStep({
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [paidNowInput, setPaidNowInput] = useState('0');
@@ -56,6 +57,7 @@ export function CreditStep({
   useEffect(() => {
     let cancelled = false;
     setLoadError(false);
+    setLoading(true);
     customerService
       .getCustomers()
       .then((c) => {
@@ -63,6 +65,9 @@ export function CreditStep({
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -147,13 +152,34 @@ export function CreditStep({
     >
       <section aria-label="Customer" className="space-y-2">
         <p className="text-[16px] font-bold text-ink">Customer</p>
-        {selected ? (
-          <p className="text-[15px] text-ink-soft">
-            Selected: <span className="font-bold text-ink">{selected.name}</span>
-          </p>
-        ) : (
-          <p className="text-[15px] text-ink-soft">Choose a customer first</p>
-        )}
+        {/* Same height with or without a selection so nothing below moves. */}
+        <div
+          data-testid="selected-customer"
+          aria-live="polite"
+          className={`flex min-h-[64px] items-center justify-between gap-3 rounded-[14px] border px-4 py-2 ${
+            selected ? 'border-sky-deep bg-sky' : 'border-line bg-surface'
+          }`}
+        >
+          {selected ? (
+            <>
+              <p className="min-w-0 break-words text-[16px] text-ink">
+                Selected: <span className="font-bold">{selected.name}</span>
+                {' · '}
+                <span style={{ fontFeatureSettings: '"tnum"' }}>{selected.phone}</span>
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setCustomerId('')}
+                className="min-h-[44px] shrink-0 rounded-[12px] px-3 text-[16px] font-bold text-action hover:bg-sky-deep"
+              >
+                Change
+              </button>
+            </>
+          ) : (
+            <p className="text-[15px] text-ink-soft">Choose a customer first</p>
+          )}
+        </div>
 
         {adding ? (
           <div className="space-y-3 rounded-[16px] border border-line p-3">
@@ -198,31 +224,40 @@ export function CreditStep({
               </p>
             )}
             <SearchField value={search} onChange={setSearch} placeholder="Find a customer by name or phone" />
-            {loadError ? (
-              <p className="text-[15px] text-low">Customers could not load. Check the connection and try again.</p>
-            ) : (
-              <ul className="max-h-56 overflow-y-auto rounded-[14px] border border-line">
-                {filtered.map((c) => (
-                  <li key={c.id} className="border-b border-line last:border-b-0">
-                    <button
-                      type="button"
-                      aria-pressed={c.id === customerId}
-                      disabled={saving}
-                      onClick={() => setCustomerId(c.id)}
-                      className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-[16px] text-ink ${
-                        c.id === customerId ? 'bg-sky font-bold' : 'hover:bg-sky'
-                      }`}
-                    >
-                      <span className="min-w-0 break-words">{c.name}</span>
-                      <span className="shrink-0 text-[15px] text-ink-soft">{c.phone}</span>
-                    </button>
-                  </li>
-                ))}
-                {filtered.length === 0 && (
-                  <li className="px-4 py-3 text-[15px] text-ink-soft">No customers found</li>
-                )}
-              </ul>
-            )}
+            {/* Fixed height in every state so rows never appear under a finger mid-tap. */}
+            <div data-testid="customer-results" className="h-56 overflow-y-auto rounded-[14px] border border-line">
+              {loadError ? (
+                <p className="px-4 py-3 text-[15px] text-low">
+                  Customers could not load. Check the connection and try again.
+                </p>
+              ) : loading ? (
+                <p role="status" className="px-4 py-3 text-[15px] text-ink-soft">
+                  Loading customers…
+                </p>
+              ) : (
+                <ul>
+                  {filtered.map((c) => (
+                    <li key={c.id} className="border-b border-line last:border-b-0">
+                      <button
+                        type="button"
+                        aria-pressed={c.id === customerId}
+                        disabled={saving}
+                        onClick={() => setCustomerId(c.id)}
+                        className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-[16px] text-ink ${
+                          c.id === customerId ? 'bg-sky font-bold' : 'hover:bg-sky'
+                        }`}
+                      >
+                        <span className="min-w-0 break-words">{c.name}</span>
+                        <span className="shrink-0 text-[15px] text-ink-soft">{c.phone}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {filtered.length === 0 && (
+                    <li className="px-4 py-3 text-[15px] text-ink-soft">No customers found</li>
+                  )}
+                </ul>
+              )}
+            </div>
             <Button
               variant="quiet"
               disabled={saving}
