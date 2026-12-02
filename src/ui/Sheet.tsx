@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { trapTab } from './focusTrap';
 
 export function Sheet({
   open,
@@ -31,6 +32,7 @@ export function Sheet({
       // A sheet on a hidden screen (e.g. Sell while Today shows) must not react to keys.
       if (panel?.closest('[hidden]')) return;
       if (e.key === 'Escape') onCloseRef.current();
+      else trapTab(e, panel);
     };
     document.addEventListener('keydown', onKey);
     return () => {

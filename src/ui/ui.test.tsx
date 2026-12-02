@@ -24,6 +24,25 @@ describe('ui primitives', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Sheet keeps Tab focus inside the panel', async () => {
+    render(
+      <>
+        <button>Behind</button>
+        <Sheet open onClose={() => {}} title="Take payment">
+          <button>First</button>
+          <button>Last</button>
+        </Sheet>
+      </>,
+    );
+    const first = screen.getByRole('button', { name: 'First' });
+    const last = screen.getByRole('button', { name: 'Last' });
+    last.focus();
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(last).toHaveFocus();
+  });
+
   it('Sheet ignores Escape while inside a hidden ancestor', async () => {
     const onClose = vi.fn();
     render(

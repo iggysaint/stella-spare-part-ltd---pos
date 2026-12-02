@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { trapTab } from '../../ui/focusTrap';
 import { formatCedi } from '../../utils/currency';
 
 interface ConfirmAmountModalProps {
@@ -26,17 +27,24 @@ export const ConfirmAmountModal: React.FC<ConfirmAmountModalProps> = ({
 }) => {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isOpen) cancelRef.current?.focus();
+    if (!isOpen) return;
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => trapTab(e, dialogRef.current);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, [isOpen]);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         className="w-full max-w-sm space-y-5 rounded-[22px] border border-line bg-surface p-6 text-center text-ink"
       >
         <div>
