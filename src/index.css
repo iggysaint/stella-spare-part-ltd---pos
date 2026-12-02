@@ -2,6 +2,33 @@
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
+/* Atkinson draws slashed zeros and has no cedi sign, so prices looked struck
+   through. Digits, the cedi sign and number punctuation come from a plain
+   system font installed on the device (no download). */
+@font-face {
+  font-family: 'Stella Numerals';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Segoe UI'), local('Roboto'), local('Helvetica Neue'), local('Arial');
+  unicode-range: U+0030-0039, U+20B5, U+002C, U+002E;
+}
+
+@font-face {
+  font-family: 'Stella Numerals';
+  font-style: normal;
+  font-weight: 700;
+  src: local('Segoe UI Bold'), local('Roboto Bold'), local('Helvetica Neue Bold'), local('Arial Bold');
+  unicode-range: U+0030-0039, U+20B5, U+002C, U+002E;
+}
+
+@font-face {
+  font-family: 'Stella Numerals';
+  font-style: normal;
+  font-weight: 800;
+  src: local('Segoe UI Bold'), local('Roboto Bold'), local('Helvetica Neue Bold'), local('Arial Bold');
+  unicode-range: U+0030-0039, U+20B5, U+002C, U+002E;
+}
+
 /* Core palette. Old token names below are aliases kept for screens not yet rebuilt. */
 :root {
   --color-bg: #F7FAFD;
@@ -56,7 +83,7 @@
 }
 
 @theme {
-  --font-sans: 'Atkinson Hyperlegible Next', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Stella Numerals', 'Atkinson Hyperlegible Next', system-ui, -apple-system, sans-serif;
 
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
@@ -87,7 +114,7 @@
 
 @layer base {
   body {
-    font-family: 'Atkinson Hyperlegible Next', system-ui, -apple-system, sans-serif;
+    font-family: 'Stella Numerals', 'Atkinson Hyperlegible Next', system-ui, -apple-system, sans-serif;
     font-size: 15px;
     -webkit-tap-highlight-color: transparent;
     background-color: var(--color-bg);
